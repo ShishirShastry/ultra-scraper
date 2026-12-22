@@ -21,14 +21,19 @@ from html.parser import HTMLParser
 AGENT = "UltraScraper/0.1 (personal business contact lookup)"
 TIMEOUT = 12
 MAX_BYTES = 2_000_000
-MAX_PAGES = 4
+MAX_PAGES = 8
 PAUSE = 1.0  # seconds between two requests to the same site
 
 EMAIL = re.compile(r"[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)*\.[A-Za-z]{2,}")
 NOT_EMAIL = re.compile(
     r"@(example|domain|yourdomain|yoursite|mysite|test|sentry|wixpress)\.|@.*(sentry|wixpress)\."
     r"|^(your|yourname|name|user|username|email|test|abc|xyz)@|\.(png|jpe?g|gif|webp|svg|css|js)$", re.I)
-CONTACT = re.compile(r"contact|reach[-_ ]?us|get[-_ ]?in[-_ ]?touch|about|impressum|संपर्क", re.I)
+# Pages that tend to hold contact details, the likeliest first.
+CONTACT = [re.compile(p, re.I) for p in (
+    r"contact|reach[-_ ]?us|get[-_ ]?in[-_ ]?touch|enquir|inquir|impressum|संपर्क", r"location|branch|find[-_ ]?us|visit|store[-_ ]?locator",
+    r"about|who[-_ ]?we[-_ ]?are|team", r"book|appointment|reserv|admission", r"support|help|faq|privacy|terms")]
+SPOKEN = re.compile(r"(?:\b(?:phone|tel|telephone|call|mobile|mob|ph|whatsapp|contact)\b)[^\d+@]{0,20}(\+?\d[\d\s().\-]{7,16}\d)", re.I)
+YEAR = re.compile(r"(?:©|\(c\)|copyright)\D{0,12}(?:(?:19|20)\d\d\s*[-–]\s*)?((?:19|20)\d\d)", re.I)
 SOCIAL = ("instagram.com", "facebook.com", "fb.com", "linkedin.com", "x.com", "twitter.com",
           "youtube.com", "youtu.be", "threads.net", "threads.com", "pinterest.com", "tiktok.com", "wa.me", "t.me")
 NOT_PROFILE = re.compile(r"/(sharer?|share|intent|dialog|plugins|tr|hashtag|search|login|p|reel|status|watch|embed|"
@@ -39,13 +44,17 @@ shop store centre center clinic hospital hotel restaurant cafe gym salon studio 
 
 
 class Problem(Exception):
-    """A plain reason why a site could not be read."""
+    """A plain reason why a site could not be read, and its kind."""
+    def __init__(self, text, kind="other"):
+        super().__init__(text)
+        self.kind = kind
 
 
 class Page(HTMLParser):
     def __init__(self):
         super().__init__(convert_charrefs=True)
         self.text, self.links, self.data, self.title = [], [], [], ""
+        self.phone_ready = False
         self._skip, self._json, self._title = 0, False, False
 
     def handle_starttag(self, tag, attrs):
@@ -58,6 +67,8 @@ class Page(HTMLParser):
                 self._skip += 1
         elif tag == "title":
             self._title = True
+        elif tag == "meta" and (a.get("name") or "").lower() == "viewport":
+            self.phone_ready = "width" in (a.get("content") or "").lower()
         elif tag in ("a", "area") and a.get("href"):
             self.links.append(a["href"].strip())
         self.text.append(" ")
@@ -84,8 +95,12 @@ def public_address(host):
     """Refuses addresses on the computer or home network: only real websites are read."""
     try:
         found = {i[4][0] for i in socket.getaddrinfo(host, None)}
+    except socket.gaierror as e:
+        if e.errno == socket.EAI_NONAME:
+            raise Problem("The website address does not exist.", "nodomain")
+        raise Problem("The website address could not be looked up just now.", "silent")
     except OSError:
-        raise Problem("The website address does not exist.")
+        raise Problem("The website did not answer.", "silent")
     if not all(ipaddress.ip_address(ip.split("%")[0]).is_global for ip in found):
         raise Problem("The address is not a public website.")
 
@@ -106,7 +121,7 @@ class Reader:
     def __init__(self, check_host=public_address, pause=PAUSE):
         self.check_host, self.pause = check_host, pause
         self.opener = urllib.request.build_opener(Redirects(check_host))
-        self.robots, self.locks, self.last = {}, {}, {}
+        self.robots, self.locks, self.last, self.took, self.mail = {}, {}, {}, {}, {}
         self.guard = threading.Lock()
 
     def _get(self, url):
@@ -123,12 +138,14 @@ class Reader:
             safe = urllib.parse.quote(url, safe="%/:=&?~#+!$,;'@()*[]")
             req = urllib.request.Request(safe, headers={
                 "User-Agent": AGENT, "Accept": "text/html,text/plain;q=0.9,*/*;q=0.5", "Accept-Encoding": "gzip"})
+            started = time.monotonic()
             try:
                 with self.opener.open(req, timeout=TIMEOUT) as res:
                     kind = res.headers.get_content_type()
                     body = res.read(MAX_BYTES)
                     if res.headers.get("Content-Encoding", "").lower() == "gzip":
                         body = zlib.decompressobj(31).decompress(body, MAX_BYTES)
+                    self.took[url] = round(time.monotonic() - started, 1)
                     charset = res.headers.get_content_charset() or "utf-8"
                     try:
                         text = body.decode(charset, "replace")
@@ -157,14 +174,14 @@ class Reader:
 
     def page(self, url):
         if not self.allowed(url):
-            raise Problem("The website asks automatic tools not to read it.")
+            raise Problem("The website asks automatic tools not to read it.", "asked")
         final, kind, text = self._get(url)
         if final != url and not self.allowed(final):
-            raise Problem("The website asks automatic tools not to read it.")
+            raise Problem("The website asks automatic tools not to read it.", "asked")
         if kind not in ("text/html", "application/xhtml+xml"):
             raise Problem("The address is not a web page.")
         if re.search(r"cf-chl|challenge-platform/h/|g-recaptcha-response|captcha-delivery", text) and len(text) < 40_000:
-            raise Problem("The website shows a captcha, so it was left alone.")
+            raise Problem("The website shows a captcha, so it was left alone.", "asked")
         page = Page()
         page.feed(text)
         page.close()
@@ -182,9 +199,9 @@ class Reader:
         return url
 
     def read(self, url, name="", phones=(), emails=()):
-        """Reads the front page and up to three contact pages."""
+        """Reads the front page and up to seven pages that may hold contacts, until the listed phone and an email are found."""
         out = {"url": url, "checkedAt": datetime.datetime.now(datetime.timezone.utc).isoformat(timespec="seconds"),
-               "ok": False, "problem": "", "nameOnSite": False, "phoneOnSite": False, "emailOnSite": False,
+               "ok": False, "problem": "", "problemKind": "", "seconds": 0, "phoneReady": True, "secure": True, "year": 0, "pages": 0, "nameOnSite": False, "phoneOnSite": False, "emailOnSite": False,
                "emails": [], "phones": [], "socials": []}
         if not re.match(r"https?://", url, re.I):
             url = "https://" + url
@@ -208,17 +225,24 @@ class Reader:
                 self._collect(out, page, text, final)
                 if first:
                     out["url"] = final
+                    out.update(seconds=self.took.pop(target, 0), phoneReady=page.phone_ready, secure=final.startswith("https://"))
+                    years = [int(y) for y in YEAR.findall(text)]
+                    out["year"] = max(years) if years else 0
                     queue += contact_pages(final, page.links)
-            out["ok"] = True
+                if out["emails"] and phones and has_phone(phones, " ".join(texts), [p["value"] for p in out["phones"]]):
+                    break
+            out["ok"], out["pages"] = True, len(texts)
         except Problem as e:
-            out["problem"] = str(e)
+            out["problem"], out["problemKind"] = str(e), e.kind
         except urllib.error.HTTPError as e:
             out["problem"] = ("The website refused to be read." if e.code in (401, 403, 429)
                               else "The page no longer exists." if e.code in (404, 410)
                               else f"The website answered with error {e.code}.")
+            out["problemKind"] = "asked" if e.code in (401, 403, 429) else "missing" if e.code in (404, 410) else "server"
         except (OSError, ValueError, zlib.error) as e:
             secure = "CERTIFICATE" in str(e).upper()
             out["problem"] = "The website's security certificate is not valid." if secure else "The website did not answer."
+            out["problemKind"] = "certificate" if secure else "silent"
         if out["ok"]:
             whole = " ".join(texts)
             out["nameOnSite"] = has_name(name, whole, out["url"])
@@ -226,6 +250,23 @@ class Reader:
             known = {e["value"] for e in out["emails"]}
             out["emailOnSite"] = any(e.lower() in known for e in emails)
         return out
+
+    def takes_mail(self, domain):
+        """Whether a domain is set up to receive mail: "yes", "no", or "" when that is not clear.
+
+        It asks Google's public DNS, and nothing is sent to the address. A yes says nothing about the mailbox itself.
+        """
+        domain = domain.strip().lower()
+        if not re.fullmatch(r"[a-z0-9-]+(\.[a-z0-9-]+)+", domain):
+            return "no"
+        if domain not in self.mail:
+            try:
+                url = "https://dns.google/resolve?" + urllib.parse.urlencode({"name": domain, "type": "MX"})
+                with urllib.request.urlopen(urllib.request.Request(url, headers={"User-Agent": AGENT}), timeout=TIMEOUT) as res:
+                    self.mail[domain] = mail_answer(json.load(res))
+            except (OSError, ValueError):
+                return ""
+        return self.mail[domain]
 
     @staticmethod
     def _collect(out, page, text, where):
@@ -257,6 +298,9 @@ class Reader:
                 pass
         for m in EMAIL.findall(text):
             mail(m)
+        for m in SPOKEN.findall(text):
+            if 10 <= len(re.sub(r"\D", "", m)) <= 13:
+                add("phones", re.sub(r"[^\d+]", "", m))
         for raw in page.data:
             try:
                 blocks = [json.loads(raw)]
@@ -294,7 +338,7 @@ def profile(url):
 
 
 def contact_pages(base, links):
-    home, found = urllib.parse.urlsplit(base), []
+    home, found = urllib.parse.urlsplit(base), {}
     for href in links:
         try:
             url = urllib.parse.urldefrag(urllib.parse.urljoin(base, href))[0]
@@ -302,10 +346,21 @@ def contact_pages(base, links):
         except ValueError:
             continue
         same = (parts.hostname or "").removeprefix("www.") == (home.hostname or "").removeprefix("www.")
-        if same and parts.scheme in ("http", "https") and CONTACT.search(parts.path) and url not in found:
-            found.append(url)
-    found.sort(key=lambda u: "about" in u.lower())  # contact pages before "about us"
-    return found[:MAX_PAGES - 1]
+        rank = next((i for i, p in enumerate(CONTACT) if p.search(parts.path)), None)
+        if same and parts.scheme in ("http", "https") and rank is not None:
+            found.setdefault(url.rstrip("/"), (rank, len(parts.path), url))
+    return [u for _, _, u in sorted(found.values())][:MAX_PAGES - 1]
+
+
+def mail_answer(answer):
+    if answer.get("Status") == 3:
+        return "no"  # the domain does not exist
+    if answer.get("Status") != 0:
+        return ""
+    hosts = [str(a.get("data", "")).split()[-1:] for a in answer.get("Answer", []) if a.get("type") == 15]
+    if not hosts:
+        return ""  # mail may still go to the website's own server
+    return "no" if all(h in ([], ["."]) for h in hosts) else "yes"
 
 
 def plain(text):

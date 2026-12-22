@@ -13,10 +13,16 @@ export async function connect(): Promise<boolean> {
   }
   key = given ?? sessionStorage.getItem('key') ?? ''
   if (!key) return false
-  return (await ask('hello', {}).catch(() => null))?.ok === true
+  const hello = await ask('hello', {}).catch(() => null)
+  canQuit = hello?.canQuit === true
+  // Tells the app that its page is still open. The downloaded app ends by itself some time after the page is closed.
+  if (hello?.ok) setInterval(() => ask('hello', {}).catch(() => {}), 30_000)
+  return hello?.ok === true
 }
+/** The downloaded app has no window of its own to close. */
+export let canQuit = false
 
-async function ask(what: string, body: object, signal?: AbortSignal) {
+export async function ask(what: string, body: object, signal?: AbortSignal) {
   const res = await fetch('/api/' + what, { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Ultra-Key': key }, body: JSON.stringify(body), signal })
   if (!res.ok) throw new Error('The app on this computer did not answer. Start it again.')
   return res.json()

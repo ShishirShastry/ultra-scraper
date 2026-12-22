@@ -7,7 +7,7 @@ import { around, findAreas } from './engine/geo'
 import { search } from './engine/search'
 import { allRuns, deleteRun, saveRun } from './engine/store'
 import { label, suggestions } from './engine/terms'
-import { checkWebsites, emailConfirmed, pageWith, VERDICTS, verdict } from './engine/websites'
+import { ask, canQuit, checkWebsites, emailConfirmed, pageWith, VERDICTS, verdict } from './engine/websites'
 import type { Area, Listing, Run, SearchInput } from './types'
 
 const MapView = lazy(() => import('./MapView').then(m => ({ default: m.MapView })))
@@ -121,7 +121,7 @@ export function App({ inApp }: { inApp: boolean }) {
         <button aria-current={!showPast} onClick={() => setShowPast(false)}>Search</button>
         <button aria-current={showPast} onClick={() => setShowPast(true)}>Past runs{past.length ? ` (${past.length})` : ''}</button>
       </nav>
-      {inApp ? <span className="mode">On this computer only</span> : <a className="button quiet" href="ultra-scraper.zip" download>Download the app</a>}
+      {inApp ? <><span className="mode">On this computer only</span>{canQuit && <button className="button quiet" onClick={() => ask('quit', {}).then(() => { document.body.innerHTML = '<p style="margin:20vh auto;text-align:center">Ultra Scraper is closed. You can close this tab.</p>' })}>Quit</button>}</> : <a className="button quiet" href="ultra-scraper.zip" download>Download the app</a>}
     </header>
 
     {showPast

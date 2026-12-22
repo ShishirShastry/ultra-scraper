@@ -43,7 +43,7 @@ class ReaderTest(unittest.TestCase):
         self.assertEqual({e["value"] for e in got["emails"]}, {"care@bluelotus.example", "front.desk@bluelotus.example"})
         self.assertTrue(got["emails"][0]["page"].endswith("/contact-us"))
         self.assertEqual({s["value"] for s in got["socials"]}, {"https://instagram.com/made.up.for.tests", "https://www.linkedin.com/company/made-up-for-tests"})
-        self.assertEqual([p["value"] for p in got["phones"]], ["+918023456789"])
+        self.assertEqual([p["value"] for p in got["phones"]], ["09876543210", "+918023456789"])
         self.assertTrue(got["nameOnSite"] and got["phoneOnSite"] and got["emailOnSite"])
 
     def test_does_not_confirm_another_business(self):

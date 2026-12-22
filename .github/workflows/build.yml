@@ -1,0 +1,50 @@
+# Builds the apps and starts each one on its own system. Nothing is published here.
+name: Build
+on:
+  push: { branches: [main], paths-ignore: ['**.md', 'docs/**'] }
+  workflow_dispatch:
+permissions: { contents: read }
+concurrency: { group: build, cancel-in-progress: true }
+jobs:
+  page:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm, cache-dependency-path: web/package-lock.json }
+      - run: cd web && npm ci && npx vitest run
+      - run: python3 -m unittest tests/test_app.py
+      - run: sh tools/package.sh
+      - uses: actions/upload-artifact@v4
+        with: { name: page, path: app/page }
+  app:
+    needs: page
+    strategy:
+      fail-fast: false
+      matrix: { os: [windows-latest, macos-latest, macos-15-intel, ubuntu-22.04] }
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: '3.13' }
+      - uses: actions/download-artifact@v4
+        with: { name: page, path: app/page }
+      - run: python -m pip install pyinstaller pillow certifi
+      - if: runner.os == 'Windows'
+        run: if (!(Test-Path "C:\Program Files (x86)\Inno Setup 6\ISCC.exe")) { choco install innosetup -y --no-progress }
+      - run: python tools/build_app.py
+      - name: Install and start (Windows)
+        if: runner.os == 'Windows'
+        run: |
+          Start-Process -Wait "build\release\Ultra-Scraper-Windows-Setup.exe" -ArgumentList "/VERYSILENT","/SUPPRESSMSGBOXES","/TASKS=desktop"
+          python tools/try_app.py "$env:LOCALAPPDATA\Programs\Ultra Scraper\Ultra Scraper.exe"
+      - name: Open the disk image and start (Mac)
+        if: runner.os == 'macOS'
+        run: |
+          hdiutil attach build/release/*.dmg -mountpoint /tmp/us && cp -R "/tmp/us/Ultra Scraper.app" /tmp/app.app
+          python tools/try_app.py "/tmp/app.app/Contents/MacOS/Ultra Scraper"
+      - name: Unpack and start (Linux)
+        if: runner.os == 'Linux'
+        run: tar xzf build/release/*.tar.gz -C /tmp && python tools/try_app.py "/tmp/Ultra Scraper/ultra-scraper"
+      - uses: actions/upload-artifact@v4
+        with: { name: "release-${{ matrix.os }}", path: build/release }

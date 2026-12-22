@@ -1,0 +1,16 @@
+# Publishes the files that "Build" already made and started for the same commit, when a version tag is pushed.
+name: Release
+on: { push: { tags: ['v*'] } }
+permissions: { contents: write, actions: read }
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    env: { GH_TOKEN: "${{ github.token }}", GH_REPO: "${{ github.repository }}" }
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          run=$(gh run list --workflow build.yml --commit "$GITHUB_SHA" --status success --limit 1 --json databaseId --jq '.[0].databaseId')
+          test -n "$run"
+          gh run download "$run" --pattern 'release-*' --dir files
+          mkdir out && mv files/*/* out/ && (cd out && sha256sum * > SHA256SUMS.txt) && ls -l out
+          gh release create "$GITHUB_REF_NAME" out/* --title "Ultra Scraper ${GITHUB_REF_NAME#v}" --notes-file docs/release-notes.md
