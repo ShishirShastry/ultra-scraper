@@ -60,7 +60,7 @@ Free, for Windows, Mac and Linux. Nothing else to install.
 |---|---|---|
 | **Windows 10 or 11** | [Installer](https://github.com/ShishirShastry/ultra-scraper/releases/latest/download/Ultra-Scraper-Windows-Setup.exe) · [Portable zip](https://github.com/ShishirShastry/ultra-scraper/releases/latest/download/Ultra-Scraper-Windows-portable.zip) | Choose *More info*, then *Run anyway* |
 | **Mac with an Intel chip** | [Disk image](https://github.com/ShishirShastry/ultra-scraper/releases/latest/download/Ultra-Scraper-Mac-Intel.dmg) | Drag it to Applications and open it once. Then *System Settings → Privacy & Security → Open Anyway* |
-| **Mac with an M chip** | Coming soon | |
+| **Mac with an M chip** | [Disk image](https://github.com/ShishirShastry/ultra-scraper/releases/latest/download/Ultra-Scraper-Mac-Apple-silicon.dmg) | The same as above |
 | **Linux (64-bit)** | [tar.gz](https://github.com/ShishirShastry/ultra-scraper/releases/latest/download/Ultra-Scraper-Linux-x64.tar.gz) | Unpack it and run `ultra-scraper` |
 
 Your computer asks the first time because the apps carry no paid signature. [All files and their fingerprints](https://github.com/ShishirShastry/ultra-scraper/releases/latest) are on the release page.
