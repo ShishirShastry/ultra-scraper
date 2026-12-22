@@ -1,0 +1,1 @@
+var e=new URL(`NotoSansTamil_400Regular-_5AgJ7sm.ttf`,import.meta.url).href;export{e as default};

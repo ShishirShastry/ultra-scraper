@@ -1,0 +1,1 @@
+var e=new URL(`NotoSansGujarati_400Regular-B6Hu0ZSc.ttf`,import.meta.url).href;export{e as default};

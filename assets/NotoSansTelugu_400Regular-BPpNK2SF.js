@@ -1,0 +1,1 @@
+var e=new URL(`NotoSansTelugu_400Regular-BKz_4W9t.ttf`,import.meta.url).href;export{e as default};

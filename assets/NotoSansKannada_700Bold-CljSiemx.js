@@ -1,0 +1,1 @@
+var e=new URL(`NotoSansKannada_700Bold-Dyeexil_.ttf`,import.meta.url).href;export{e as default};

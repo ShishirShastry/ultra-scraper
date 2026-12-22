@@ -1,0 +1,1 @@
+var e=new URL(`NotoSansKannada_400Regular-C-8id3d9.ttf`,import.meta.url).href;export{e as default};

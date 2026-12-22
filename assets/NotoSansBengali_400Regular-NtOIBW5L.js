@@ -1,0 +1,1 @@
+var e=new URL(`NotoSansBengali_400Regular-CsT-9eyO.ttf`,import.meta.url).href;export{e as default};

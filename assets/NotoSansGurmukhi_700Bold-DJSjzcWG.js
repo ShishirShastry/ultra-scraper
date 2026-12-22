@@ -1,0 +1,1 @@
+var e=new URL(`NotoSansGurmukhi_700Bold-iRbHp9Uk.ttf`,import.meta.url).href;export{e as default};

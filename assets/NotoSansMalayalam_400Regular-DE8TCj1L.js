@@ -1,0 +1,1 @@
+var e=new URL(`NotoSansMalayalam_400Regular-oz849FLw.ttf`,import.meta.url).href;export{e as default};

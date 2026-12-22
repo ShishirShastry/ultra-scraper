@@ -1,0 +1,1 @@
+var e=new URL(`NotoSansDevanagari_700Bold-CC5ONvXq.ttf`,import.meta.url).href;export{e as default};
