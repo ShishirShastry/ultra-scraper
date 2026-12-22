@@ -4,7 +4,7 @@ Find real businesses anywhere from open map data, and save them as Excel, CSV, P
 |---|---|
 | **Windows 10 or 11** | `Ultra-Scraper-Windows-Setup.exe`, or the portable zip |
 | **Mac with an M chip** | `Ultra-Scraper-Mac-Apple-silicon.dmg` |
-| **Mac with an Intel chip** | Coming soon |
+| **Mac with an Intel chip** | `Ultra-Scraper-Mac-Intel.dmg` |
 | **Linux (64-bit)** | `Ultra-Scraper-Linux-x64.tar.gz` |
 
 Ultra Scraper opens as a page in your browser. Press **Quit** there to close it.

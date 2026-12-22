@@ -17,4 +17,6 @@ jobs:
           # A file is only there if it started on its own system. Those for Macs may be added later.
           (cd out && test -f Ultra-Scraper-Windows-Setup.exe && test -f Ultra-Scraper-Windows-portable.zip && test -f Ultra-Scraper-Linux-x64.tar.gz)
           (cd out && sha256sum * > SHA256SUMS.txt) && ls -l out
-          gh release create "$GITHUB_REF_NAME" out/* --title "Ultra Scraper ${GITHUB_REF_NAME#v}" --notes-file docs/release-notes.md
+          # A release made on the website brings its own tag. Then only its files are added.
+          gh release view "$GITHUB_REF_NAME" && gh release upload "$GITHUB_REF_NAME" out/* --clobber ||
+            gh release create "$GITHUB_REF_NAME" out/* --title "Ultra Scraper ${GITHUB_REF_NAME#v}" --notes-file docs/release-notes.md
