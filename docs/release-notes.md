@@ -4,7 +4,7 @@ Find real businesses anywhere from open map data, and save them as Excel, CSV, P
 |---|---|
 | **Windows 10 or 11** | `Ultra-Scraper-Windows-Setup.exe`, or the portable zip |
 | **Mac with an M chip** | `Ultra-Scraper-Mac-Apple-silicon.dmg` |
-| **Mac with an Intel chip** | `Ultra-Scraper-Mac-Intel.dmg` |
+| **Mac with an Intel chip** | Coming soon |
 | **Linux (64-bit)** | `Ultra-Scraper-Linux-x64.tar.gz` |
 
 Ultra Scraper opens as a page in your browser. Press **Quit** there to close it.
@@ -15,4 +15,4 @@ Ultra Scraper opens as a page in your browser. Press **Quit** there to close it.
 - **Mac:** drag it to Applications and open it once. Then go to *System Settings → Privacy & Security* and choose *Open Anyway*.
 - **Linux:** unpack it and run `ultra-scraper`.
 
-Each file was started on its own system by GitHub's computers before it was published. `SHA256SUMS.txt` lists the fingerprints of the files.
+Each file was started on its own system before it was published. `SHA256SUMS.txt` lists the fingerprints of the files.
