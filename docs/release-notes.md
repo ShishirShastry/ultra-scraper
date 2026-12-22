@@ -1,3 +1,5 @@
+**New in 1.0.1:** the app reads 24 business websites at once instead of 6, so big searches finish much sooner.
+
 Find real businesses anywhere from open map data, and save them as Excel, CSV, PDF, Word or JSON. Nothing else to install, not even Python.
 
 | Your computer | Download |
