@@ -22,7 +22,7 @@ const PICKS = ['Restaurants', 'Cafes', 'Pubs', 'Gyms', 'Hotels', 'Salons', 'Dent
   'Real estate', 'Lawyers', 'Clothing stores', 'Supermarkets', 'Bakeries', 'Car repair']
 const DOWNLOADS = 'https://github.com/ShishirShastry/ultra-scraper#download'
 const LATEST = 'https://github.com/ShishirShastry/ultra-scraper/releases/latest/download/Ultra-Scraper-'
-const FILES = [['Windows', 'Windows-Setup.exe'], ['Mac with an M chip', 'Mac-Apple-silicon.dmg'], ['Mac with an Intel chip', 'Mac-Intel.dmg'], ['Linux', 'Linux-x64.tar.gz']]
+const FILES = [['Windows', 'Windows-Setup.exe'], ['Mac with an Intel chip', 'Mac-Intel.dmg'], ['Linux', 'Linux-x64.tar.gz']]
 
 export function Logo({ size = 34 }: { size?: number }) {
   return <img src="icon.svg" width={size} height={size} alt="" />
