@@ -254,6 +254,10 @@ class Server(ThreadingHTTPServer):
     allow_reuse_address = os.name != "nt"  # Windows would let two programs share the port
     daemon_threads = True
 
+    def handle_error(self, request, client_address):
+        if not isinstance(sys.exc_info()[1], ConnectionError):  # a stopped search or a closed tab is no error
+            super().handle_error(request, client_address)
+
 
 def make_server(port, key, reader, folder=DATA):
     kind = type("OwnHandler", (Handler,), {"key": key, "reader": reader, "store": Store(folder), "jobs": Jobs()})
