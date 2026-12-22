@@ -12,7 +12,7 @@ Free, open data. Runs on your own computer, or right in the browser.</p>
   <img alt="Data" src="https://img.shields.io/badge/Data-Overture_Maps-14133a">
 </p>
 
-<p align="center"><a href="#start-it">Start it</a> · <a href="#what-you-get">What you get</a> · <a href="#how-accurate-is-it">How accurate is it?</a> · <a href="#privacy">Privacy</a> · <a href="#for-developers">For developers</a></p>
+<p align="center"><a href="https://shishirshastry.github.io/ultra-scraper/"><b>Open the web version</b></a> · <a href="#start-it">Start it</a> · <a href="#what-you-get">What you get</a> · <a href="#how-accurate-is-it">How accurate is it?</a> · <a href="#privacy">Privacy</a> · <a href="#for-developers">For developers</a></p>
 
 ![Results table with nine invented cafes and bakeries](docs/results.png)
 
@@ -40,7 +40,7 @@ Free, open data. Runs on your own computer, or right in the browser.</p>
 ## Start it
 
 1. Get Python 3.9 or newer from [python.org](https://www.python.org/downloads/). Nothing else is needed.
-2. Build the app or unzip `ultra-scraper.zip`.
+2. Download [ultra-scraper.zip](https://shishirshastry.github.io/ultra-scraper/ultra-scraper.zip) and unzip it.
 3. Open `Start Ultra Scraper (Windows).bat`, or on a Mac `Start Ultra Scraper (Mac).command` (the first time: right-click, then Open). Anywhere else: `python3 app/ultra_scraper.py`.
 
 A page opens in your browser. Keep the small window open while you use it.
