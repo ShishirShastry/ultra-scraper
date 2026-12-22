@@ -25,7 +25,7 @@ if getattr(sys, "frozen", False):  # the downloaded apps bring their own list of
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 from reader import Reader  # noqa: E402
 
-PAGES = pathlib.Path(getattr(sys, "_MEIPASS", pathlib.Path(__file__).resolve().parent)) / "page"
+PAGES = (pathlib.Path(getattr(sys, "_MEIPASS", pathlib.Path(__file__).resolve().parent)) / "page").resolve()  # a link in Mac apps
 DATA = pathlib.Path(__file__).resolve().parent.parent / "my data"  # yours alone: never uploaded, never in a release
 KINDS = ("companies", "campaigns", "never", "settings", "marks", "leads", "saved")
 mimetypes.add_type("text/javascript", ".js")
