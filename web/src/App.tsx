@@ -20,7 +20,9 @@ import { Check } from './ui'
 const DrawMap = lazy(() => import('./MapView').then(m => ({ default: m.DrawMap })))
 const PICKS = ['Restaurants', 'Cafes', 'Pubs', 'Gyms', 'Hotels', 'Salons', 'Dentists', 'Doctors', 'Pharmacies', 'Schools',
   'Real estate', 'Lawyers', 'Clothing stores', 'Supermarkets', 'Bakeries', 'Car repair']
-const DOWNLOADS = 'https://github.com/ShishirShastry/ultra-scraper#start-it'
+const DOWNLOADS = 'https://github.com/ShishirShastry/ultra-scraper#download'
+const LATEST = 'https://github.com/ShishirShastry/ultra-scraper/releases/latest/download/Ultra-Scraper-'
+const FILES = [['Windows', 'Windows-Setup.exe'], ['Mac with an M chip', 'Mac-Apple-silicon.dmg'], ['Mac with an Intel chip', 'Mac-Intel.dmg'], ['Linux', 'Linux-x64.tar.gz']]
 
 export function Logo({ size = 34 }: { size?: number }) {
   return <img src="icon.svg" width={size} height={size} alt="" />
@@ -262,6 +264,8 @@ function Welcome() {
     <h2>Real businesses, with their contacts</h2>
     <p>Pick a category and a place, or say it in a sentence. You get names, addresses, phone numbers, emails, websites, social pages and a Google Maps link for each, ready to save as Excel, CSV, PDF, Word or JSON.</p>
     <p>The listings come from Overture Maps, a free public map of about 99 million places. When something isn’t published, its space stays empty.</p>
-    {!inApp() && <p>The free app for Windows, Mac and Linux does more: it reads each business’s own website to confirm its contacts and spot problems, and has a lead list, email drafts and n8n. <a href={DOWNLOADS}>Get the app</a></p>}
+    {!inApp() && <><p>The free app for Windows, Mac and Linux does more: it reads each business’s own website to confirm its contacts and spot problems, and has a lead list, email drafts and n8n.</p>
+      <div className="row">{FILES.map(([name, file]) => <a key={file} className="button quiet" href={LATEST + file}>{name}</a>)}</div>
+      <p className="muted">Your computer asks before the first start, because the app carries no paid signature. <a href={DOWNLOADS}>How to open it</a></p></>}
   </div>
 }

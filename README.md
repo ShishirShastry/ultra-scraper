@@ -6,13 +6,13 @@
 Free, open data. Runs on your own computer, or right in the browser.</p>
 
 <p align="center">
-  <img alt="Python 3.9+" src="https://img.shields.io/badge/Python-3.9%2B-2b1fe0">
-  <img alt="Nothing to install" src="https://img.shields.io/badge/Python_packages_needed-none-2b1fe0">
+  <img alt="Windows, Mac and Linux" src="https://img.shields.io/badge/Windows_%C2%B7_Mac_%C2%B7_Linux-2b1fe0">
+  <img alt="Written in Python" src="https://img.shields.io/badge/Written_in-Python-2b1fe0">
   <img alt="Cost" src="https://img.shields.io/badge/Cost-free-14133a">
   <img alt="Data" src="https://img.shields.io/badge/Data-Overture_Maps-14133a">
 </p>
 
-<p align="center"><a href="https://shishirshastry.github.io/ultra-scraper/"><b>Open the web version</b></a> · <a href="#start-it">Start it</a> · <a href="#what-you-get">What you get</a> · <a href="#how-accurate-is-it">How accurate is it?</a> · <a href="#privacy">Privacy</a> · <a href="#for-developers">For developers</a></p>
+<p align="center"><a href="https://shishirshastry.github.io/ultra-scraper/"><b>Open the web version</b></a> · <a href="#download"><b>Download the app</b></a> · <a href="#what-you-get">What you get</a> · <a href="#how-accurate-is-it">How accurate is it?</a> · <a href="#privacy">Privacy</a> · <a href="#for-developers">For developers</a></p>
 
 ![Results table with nine invented cafes and bakeries](docs/results.png)
 
@@ -52,13 +52,28 @@ Free, open data. Runs on your own computer, or right in the browser.</p>
 <tr><td colspan="2"><img src="docs/emails.png" alt="An email draft from an invented company to an invented cafe"><p align="center"><sub>Read every draft before anyone else does</sub></p></td></tr>
 </table>
 
-## Start it
+## Download
 
-1. Get Python 3.9 or newer from [python.org](https://www.python.org/downloads/). Nothing else is needed.
+Free, for Windows, Mac and Linux. Nothing else to install.
+
+| Your computer | Download | The first start |
+|---|---|---|
+| **Windows 10 or 11** | [Installer](https://github.com/ShishirShastry/ultra-scraper/releases/latest/download/Ultra-Scraper-Windows-Setup.exe) · [Portable zip](https://github.com/ShishirShastry/ultra-scraper/releases/latest/download/Ultra-Scraper-Windows-portable.zip) | Choose *More info*, then *Run anyway* |
+| **Mac with an M chip** | [Disk image](https://github.com/ShishirShastry/ultra-scraper/releases/latest/download/Ultra-Scraper-Mac-Apple-silicon.dmg) | Drag it to Applications and open it once. Then *System Settings → Privacy & Security → Open Anyway* |
+| **Mac with an Intel chip** | [Disk image](https://github.com/ShishirShastry/ultra-scraper/releases/latest/download/Ultra-Scraper-Mac-Intel.dmg) | The same as above |
+| **Linux (64-bit)** | [tar.gz](https://github.com/ShishirShastry/ultra-scraper/releases/latest/download/Ultra-Scraper-Linux-x64.tar.gz) | Unpack it and run `ultra-scraper` |
+
+Your computer asks the first time because the apps carry no paid signature. [All files and their fingerprints](https://github.com/ShishirShastry/ultra-scraper/releases/latest) are on the release page.
+
+Ultra Scraper opens as a page in your browser. Press **Quit** there to close it.
+
+<details><summary><b>Run it with Python instead</b></summary>
+
+1. Get Python 3.9 or newer from [python.org](https://www.python.org/downloads/).
 2. Download [ultra-scraper.zip](https://shishirshastry.github.io/ultra-scraper/ultra-scraper.zip) and unzip it.
-3. Open `Start Ultra Scraper (Windows).bat`, or on a Mac `Start Ultra Scraper (Mac).command` (the first time: right-click, then Open). Anywhere else: `python3 app/ultra_scraper.py`.
+3. Open `Start Ultra Scraper (Windows).bat`, or on a Mac `Start Ultra Scraper (Mac).command`. Anywhere else: `python3 app/ultra_scraper.py`. Keep the small window open while you use it.
 
-A page opens in your browser. Keep the small window open while you use it.
+</details>
 
 | | App on your computer | Web version |
 |---|:---:|:---:|
