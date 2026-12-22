@@ -1,6 +1,10 @@
 import type { Listing, WebsiteCheck } from '../types'
 import { email, link, phone, socialKind, unique } from './clean'
 
+let app = false
+/** True in the app on the computer, false in the web version. */
+export const inApp = () => app
+
 /** The private key the app puts in its own address. The web version never has one. */
 let key = ''
 export async function connect(): Promise<boolean> {
@@ -17,7 +21,8 @@ export async function connect(): Promise<boolean> {
   canQuit = hello?.canQuit === true
   // Tells the app that its page is still open. The downloaded app ends by itself some time after the page is closed.
   if (hello?.ok) setInterval(() => ask('hello', {}).catch(() => {}), 30_000)
-  return hello?.ok === true
+  app = hello?.ok === true
+  return app
 }
 /** The downloaded app has no window of its own to close. */
 export let canQuit = false
@@ -41,6 +46,16 @@ export async function checkWebsites(list: Listing[], onOne: (l: Listing, done: n
   }))
 }
 
+const domainOf = (e: string) => e.slice(e.indexOf('@') + 1)
+/** Asks whether each email's domain is set up to receive mail. Nothing is sent to anyone. */
+export async function checkMail(list: Listing[], signal?: AbortSignal): Promise<Listing[]> {
+  const domains = unique(list.flatMap(l => l.emails.map(domainOf)))
+  const said: Record<string, 'yes' | 'no' | ''> = {}
+  for (let i = 0; i < domains.length; i += 40) Object.assign(said, await ask('mail', { domains: domains.slice(i, i + 40) }, signal))
+  return list.map(l => l.emails.length ? { ...l, mail_check: Object.fromEntries(l.emails.map(e => [domainOf(e), said[domainOf(e)] ?? ''])) } : l)
+}
+export const takesMail = (l: Listing, e: string) => l.mail_check?.[domainOf(e)] ?? ''
+
 /** Takes contacts from the website only when the site really is about this business. */
 export function addFindings(l: Listing, check: WebsiteCheck): Listing {
   const out: Listing = { ...l, website_check: check }
@@ -62,6 +77,16 @@ export function pageWith(l: Listing, kind: 'emails' | 'phones', value: string): 
   return l.website_check?.[kind].find(x => same(x.value))?.page ?? ''
 }
 export const emailConfirmed = (l: Listing) => l.emails.some(e => pageWith(l, 'emails', e))
+export const phoneConfirmed = (l: Listing, p: string) => !!pageWith(l, 'phones', p) || !!l.website_check?.seenPhones?.includes(p)
+
+/** Only what the business's own website shows too: its phones and emails that can receive mail. Null when nothing is left. */
+export function confirmedOnly(l: Listing): Listing | null {
+  const c = l.website_check
+  if (!c?.ok || !(c.nameOnSite || c.phoneOnSite)) return null
+  const phones = l.phones.filter(p => phoneConfirmed(l, p))
+  const emails = l.emails.filter(e => pageWith(l, 'emails', e) && takesMail(l, e) !== 'no')
+  return phones.length || emails.length ? { ...l, phones, emails } : null
+}
 
 export type Verdict = 'confirmed' | 'partly' | 'different' | 'unread' | 'none'
 export function verdict(l: Listing): Verdict {

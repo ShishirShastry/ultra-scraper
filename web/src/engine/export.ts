@@ -1,7 +1,9 @@
 import type { Listing, Run } from '../types'
 import { doubtful } from './clean'
+import { health, HEALTH, score, whatsapp, why } from './insight'
+import { nearby } from './rivals'
 import { label } from './terms'
-import { pageWith, VERDICTS, verdict } from './websites'
+import { pageWith, phoneConfirmed, takesMail, VERDICTS, verdict } from './websites'
 
 export type Format = 'xlsx' | 'csv' | 'pdf' | 'docx' | 'json'
 const CREDIT = 'Listings: Overture Maps Foundation, overturemaps.org (Meta, Microsoft, Foursquare and others). Area search: OpenStreetMap contributors.'
@@ -12,17 +14,25 @@ const where = (l: Listing, kind: 'emails' | 'phones') => {
 }
 const day = (s: string) => s.slice(0, 10)
 
-type Column = [title: string, width: number, value: (l: Listing, run: Run) => string | number]
+type Column = [title: string, width: number, value: (l: Listing, run: Run, near: Map<string, number>) => string | number]
+const MAIL = { yes: 'Domain takes mail', no: 'Domain can’t receive mail', '': 'Not clear' }
 const COLUMNS: Column[] = [
   ['Name', 34, l => l.name],
   ['Type', 22, l => label(l.type)],
   ['Searched for', 16, l => l.term],
   ['Phone', 20, l => l.phones[0] ?? ''],
+  ['Phone confirmed', 17, l => !l.phones.length ? '' : phoneConfirmed(l, l.phones[0]) ? 'On its website' : 'Not confirmed'],
   ['Other phones', 24, l => l.phones.slice(1).join(', ')],
   ['Email', 32, l => l.emails[0] ?? ''],
   ['Email confirmed', 17, l => !l.emails.length ? '' : pageWith(l, 'emails', l.emails[0]) ? 'On its website' : 'Not confirmed'],
+  ['Mail check', 22, l => l.emails[0] && l.mail_check ? MAIL[takesMail(l, l.emails[0])] : ''],
   ['Other emails', 30, l => l.emails.slice(1).join(', ')],
   ['Website', 34, l => l.website],
+  ['Website health', 16, l => HEALTH[health(l).state]],
+  ['Website problems', 40, l => health(l).state === 'none' ? '' : health(l).issues.join('. ')],
+  ['Why this lead', 48, (l, _, near) => why(l, near.get(l.id))],
+  ['Lead score', 11, l => score(l).points],
+  ['WhatsApp', 30, l => { const w = whatsapp(l); return w ? 'https://wa.me/' + w.number : '' }],
   ['Instagram', 30, l => l.instagram],
   ['Facebook', 30, l => l.facebook],
   ['LinkedIn', 30, l => l.linkedin],
@@ -44,29 +54,44 @@ const COLUMNS: Column[] = [
   ['Collected on', 13, (_, run) => day(run.startedAt)],
 ]
 
-export function table(run: Run) {
-  return { titles: COLUMNS.map(c => c[0]), rows: run.listings.map(l => COLUMNS.map(c => c[2](l, run))) }
+export const COLUMN_NAMES = COLUMNS.map(c => c[0])
+/** `hidden` names the columns to leave out of Excel and CSV files. */
+export function table(run: Run, hidden: string[] = []) {
+  const near = nearby(run.listings), columns = COLUMNS.filter(c => !hidden.includes(c[0]))
+  return { columns, titles: columns.map(c => c[0]), rows: run.listings.map(l => columns.map(c => c[2](l, run, near))) }
+}
+
+/** The same facts as plain records, for n8n and other programs. */
+export function records(run: Run) {
+  const near = nearby(run.listings)
+  return run.listings.map(l => ({
+    id: l.id, name: l.name, type: label(l.type), searchedFor: l.term, phone: l.phones[0] ?? '', phones: l.phones, phoneConfirmed: !!l.phones[0] && phoneConfirmed(l, l.phones[0]),
+    email: l.emails[0] ?? '', emails: l.emails, emailConfirmed: !!l.emails[0] && !!pageWith(l, 'emails', l.emails[0]), domainTakesMail: l.emails[0] ? takesMail(l, l.emails[0]) : '',
+    website: l.website, websiteHealth: HEALTH[health(l).state], websiteProblems: health(l).issues, instagram: l.instagram, facebook: l.facebook, linkedin: l.linkedin,
+    address: l.address, city: l.locality, postcode: l.postcode, region: l.region, country: l.country, lat: l.lat, lng: l.lng, googleMaps: l.mapsLink,
+    whyThisLead: why(l, near.get(l.id)), leadScore: score(l).points, doubtful: doubtful(l), source: l.source, sourceUpdated: l.sourceDate, collectedOn: day(run.startedAt),
+  }))
 }
 
 /** Stops spreadsheet programs from running a business name as a formula. */
 const safe = (v: string | number) => typeof v === 'string' && /^[=@\-\t\r]|^\+(?![\d ()-]+(,|$))/.test(v) ? "'" + v : v
 
-export function csv(run: Run) {
+export function csv(run: Run, hidden: string[] = []) {
   const cell = (v: string | number) => {
     const s = String(safe(v))
     return /[",\n\r]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s
   }
-  const { titles, rows } = table(run)
+  const { titles, rows } = table(run, hidden)
   return '\ufeff' + [titles, ...rows].map(r => r.map(cell).join(',')).join('\r\n') + '\r\n'
 }
 
-export async function xlsx(run: Run): Promise<ArrayBuffer> {
+export async function xlsx(run: Run, hidden: string[] = []): Promise<ArrayBuffer> {
   const { default: ExcelJS } = await import('exceljs')
   const book = new ExcelJS.Workbook()
   book.creator = 'Ultra Scraper'
   const sheet = book.addWorksheet('Businesses', { views: [{ state: 'frozen', xSplit: 1, ySplit: 1 }] })
-  sheet.columns = COLUMNS.map(([header, width]) => ({ header, width }))
-  const { rows, titles } = table(run)
+  const { rows, titles, columns } = table(run, hidden)
+  sheet.columns = columns.map(([header, width]) => ({ header, width }))
   for (const r of rows) {
     const row = sheet.addRow(r)
     row.alignment = { vertical: 'top' }
@@ -84,12 +109,14 @@ export async function xlsx(run: Run): Promise<ArrayBuffer> {
   head.font = { bold: true, color: { argb: 'FFFFFFFF' } }
   head.alignment = { vertical: 'middle' }
   head.eachCell(c => { c.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF2B1FE0' } } })
-  sheet.autoFilter = { from: { row: 1, column: 1 }, to: { row: 1, column: COLUMNS.length } }
+  sheet.autoFilter = { from: { row: 1, column: 1 }, to: { row: 1, column: columns.length } }
   sheet.pageSetup = { orientation: 'landscape', fitToPage: true, fitToWidth: 1, fitToHeight: 0 }
   const about = book.addWorksheet('About')
   about.columns = [{ width: 18 }, { width: 100 }]
   about.addRows([['Search', run.title], ['Collected', new Date(run.startedAt).toLocaleString()], ['Businesses', run.listings.length],
     ['Map release', run.release], ['Empty cells', 'Nothing was found. Ultra Scraper never fills a gap with a guess.'],
+    ['Lead score', '0 to 100: how surely you can reach the business, and how much a website or social page could help it.'],
+    ['Mail check', 'Whether the email’s domain is set up to receive mail. It does not prove that the mailbox itself exists.'],
     ['Existence score', '0 to 1, as published with the open data: how likely the business exists. It does not rate the phone or email.'], ['Source', CREDIT]])
   about.getColumn(1).font = { bold: true }
   return book.xlsx.writeBuffer() as Promise<ArrayBuffer>
@@ -217,10 +244,10 @@ export async function pdf(run: Run, load = async (url: string) => (await fetch(u
   return pdfMake.createPdf(doc).getBlob()
 }
 
-export async function makeFile(run: Run, format: Format): Promise<Blob> {
-  if (format === 'csv') return new Blob([csv(run)], { type: 'text/csv;charset=utf-8' })
-  if (format === 'json') return new Blob([JSON.stringify(run, null, 2)], { type: 'application/json' })
-  if (format === 'xlsx') return new Blob([await xlsx(run)], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' })
+export async function makeFile(run: Run, format: Format, hidden: string[] = []): Promise<Blob> {
+  if (format === 'csv') return new Blob([csv(run, hidden)], { type: 'text/csv;charset=utf-8' })
+  if (format === 'json') return new Blob([JSON.stringify({ title: run.title, collected: run.startedAt, mapRelease: run.release, source: CREDIT, businesses: records(run) }, null, 2)], { type: 'application/json' })
+  if (format === 'xlsx') return new Blob([await xlsx(run, hidden)], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' })
   return format === 'docx' ? docx(run) : pdf(run)
 }
 

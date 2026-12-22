@@ -297,8 +297,9 @@ def main():
     args = argparse.ArgumentParser(description="Ultra Scraper")
     args.add_argument("--port", type=int, default=8737)
     args.add_argument("--no-browser", action="store_true", help="print the address instead of opening it")
+    args.add_argument("--data", type=pathlib.Path, help="keep leads, settings and campaigns in this folder")
     args = args.parse_args()
-    folder, key, server = data_folder(), secrets.token_urlsafe(24), None
+    folder, key, server = args.data or data_folder(), secrets.token_urlsafe(24), None
     for port in (args.port, *range(args.port + 1, args.port + 6)):
         try:
             server = make_server(port, key, Reader(), folder)

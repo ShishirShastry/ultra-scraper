@@ -5,4 +5,4 @@ import { createRoot } from 'react-dom/client'
 import { App } from './App'
 import { connect } from './engine/websites'
 
-connect().then(inApp => createRoot(document.getElementById('root')!).render(<App inApp={inApp} />))
+connect().then(() => createRoot(document.getElementById('root')!).render(<App />))

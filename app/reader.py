@@ -91,14 +91,28 @@ class Page(HTMLParser):
             self.text.append(data)
 
 
+def ask_dns(domain, kind):
+    url = "https://dns.google/resolve?" + urllib.parse.urlencode({"name": domain, "type": kind})
+    with urllib.request.urlopen(urllib.request.Request(url, headers={"User-Agent": AGENT}), timeout=TIMEOUT) as res:
+        return json.load(res)
+
+
+def gone(host):
+    """Whether public DNS says there is no such address. A name this computer can't look up may still exist."""
+    try:
+        return ask_dns(host, "A").get("Status") == 3
+    except (OSError, ValueError):
+        return False
+
+
 def public_address(host):
     """Refuses addresses on the computer or home network: only real websites are read."""
     try:
         found = {i[4][0] for i in socket.getaddrinfo(host, None)}
-    except socket.gaierror as e:
-        if e.errno == socket.EAI_NONAME:
+    except socket.gaierror:
+        if gone(host):
             raise Problem("The website address does not exist.", "nodomain")
-        raise Problem("The website address could not be looked up just now.", "silent")
+        raise Problem("The website address could not be looked up just now.")
     except OSError:
         raise Problem("The website did not answer.", "silent")
     if not all(ipaddress.ip_address(ip.split("%")[0]).is_global for ip in found):
@@ -202,7 +216,7 @@ class Reader:
         """Reads the front page and up to seven pages that may hold contacts, until the listed phone and an email are found."""
         out = {"url": url, "checkedAt": datetime.datetime.now(datetime.timezone.utc).isoformat(timespec="seconds"),
                "ok": False, "problem": "", "problemKind": "", "seconds": 0, "phoneReady": True, "secure": True, "year": 0, "pages": 0, "nameOnSite": False, "phoneOnSite": False, "emailOnSite": False,
-               "emails": [], "phones": [], "socials": []}
+               "emails": [], "phones": [], "seenPhones": [], "socials": []}
         if not re.match(r"https?://", url, re.I):
             url = "https://" + url
         seen, texts = set(), []
@@ -246,7 +260,9 @@ class Reader:
         if out["ok"]:
             whole = " ".join(texts)
             out["nameOnSite"] = has_name(name, whole, out["url"])
-            out["phoneOnSite"] = has_phone(phones, whole, [p["value"] for p in out["phones"]])
+            linked = [p["value"] for p in out["phones"]]
+            out["seenPhones"] = [p for p in phones if has_phone([p], whole, linked)]
+            out["phoneOnSite"] = bool(out["seenPhones"])
             known = {e["value"] for e in out["emails"]}
             out["emailOnSite"] = any(e.lower() in known for e in emails)
         return out
@@ -261,9 +277,7 @@ class Reader:
             return "no"
         if domain not in self.mail:
             try:
-                url = "https://dns.google/resolve?" + urllib.parse.urlencode({"name": domain, "type": "MX"})
-                with urllib.request.urlopen(urllib.request.Request(url, headers={"User-Agent": AGENT}), timeout=TIMEOUT) as res:
-                    self.mail[domain] = mail_answer(json.load(res))
+                self.mail[domain] = mail_answer(ask_dns(domain, "MX"))
             except (OSError, ValueError):
                 return ""
         return self.mail[domain]

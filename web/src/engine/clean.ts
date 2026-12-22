@@ -101,6 +101,7 @@ export function doubts(l: Listing): string[] {
   const out: string[] = []
   if (l.existence < 0.93) out.push('its existence score is low')
   if (!(l.phones.length || l.emails.length || l.website)) out.push('it lists no phone, email or website')
+  if (c?.problemKind === 'nodomain') out.push('its web address no longer exists')
   if (l.phones.length && l.phones.every(oldLine)) out.push('it lists only a landline, and those are often old in India')
   if (l.sourceDate && Date.now() - Date.parse(l.sourceDate) > YEARS) out.push('it was not updated for three years')
   // An article about a treatment or dish is listed like a business now and then.

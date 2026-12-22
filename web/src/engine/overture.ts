@@ -2,6 +2,7 @@ import { asyncBufferFromUrl, parquetMetadataAsync, parquetReadObjects } from 'hy
 import type { AsyncBuffer, FileMetaData } from 'hyparquet'
 import { compressors } from 'hyparquet-compressors'
 import type { Box } from '../types'
+import { getKept, keepValue } from './store'
 
 const BASE = 'https://overturemaps-us-west-2.s3.amazonaws.com/'
 type Group = [west: number, south: number, east: number, north: number, rows: number, kb: number]
@@ -15,11 +16,67 @@ const COLUMNS = ['id', 'confidence', 'websites', 'emails', 'socials', 'phones', 
 
 let indexPromise: Promise<PlacesIndex> | undefined
 export function loadIndex(): Promise<PlacesIndex> {
-  indexPromise ??= fetch('index.json').then(r => {
+  indexPromise ??= (async () => {
+    const own = await getKept<PlacesIndex>('index').catch(() => undefined)
+    const r = await fetch('index.json')
     if (!r.ok) throw new Error('The list of map files could not be loaded.')
-    return r.json()
-  }).catch(e => { indexPromise = undefined; throw e })
+    const shipped: PlacesIndex = await r.json()
+    const best = own && own.release > shipped.release ? own : shipped
+    // Old releases go offline after about 60 days, so an old list renews itself before it stops working.
+    return ageInDays(best.release) > 50 ? await renewIndex().catch(() => best) : best
+  })().catch(e => { indexPromise = undefined; throw e })
   return indexPromise
+}
+
+export const ageInDays = (release: string) => (Date.now() - Date.parse(release.slice(0, 10))) / 86_400_000
+
+const list = async (query: string) => {
+  const r = await fetch(BASE + '?list-type=2&' + query)
+  if (!r.ok) throw new Error('The map data could not be reached.')
+  return new DOMParser().parseFromString(await r.text(), 'application/xml')
+}
+const all = (x: Document | Element, tag: string) => [...x.getElementsByTagName(tag)]
+
+/** The newest monthly release that is online. */
+export async function newestRelease(): Promise<string> {
+  const names = all(await list('prefix=release/&delimiter=/'), 'Prefix').map(p => p.textContent!.split('/')[1]).filter(n => /^\d{4}-\d\d-\d\d/.test(n ?? ''))
+  return names.sort().at(-1) ?? ''
+}
+
+/** Reads where each area's listings sit in the newest release, about 50 MB, and keeps that list on this device. */
+export async function renewIndex(onProgress?: (part: number) => void): Promise<PlacesIndex> {
+  const release = await newestRelease()
+  if (!release) throw new Error('No map release was found.')
+  const found = all(await list('prefix=' + encodeURIComponent(`release/${release}/theme=places/type=place/`)), 'Contents')
+    .map(c => ({ key: all(c, 'Key')[0].textContent!, size: +all(c, 'Size')[0].textContent! })).filter(f => f.key.endsWith('.parquet'))
+  if (!found.length) throw new Error('The new map release is not complete yet. Try again tomorrow.')
+  const files: IndexFile[] = new Array(found.length)
+  const queue = found.map((f, i) => ({ ...f, i }))
+  let done = 0
+  await Promise.all(Array.from({ length: 4 }, async () => {
+    for (let f = queue.shift(); f; f = queue.shift()) {
+      const buffer = await asyncBufferFromUrl({ url: BASE + f.key, byteLength: f.size })
+      const meta = await parquetMetadataAsync(buffer, { initialFetchSize: 3_600_000 })
+      files[f.i] = { key: f.key, size: f.size, footer: meta.metadata_length + 8, groups: meta.row_groups.map(groupOf) }
+      onProgress?.(++done / found.length)
+    }
+  }))
+  const index = { release, files }
+  await keepValue('index', index).catch(() => {})
+  open.clear()
+  indexPromise = Promise.resolve(index)
+  return index
+}
+
+function groupOf(g: FileMetaData['row_groups'][number]): Group {
+  const stat = (name: string, end: 'min_value' | 'max_value') => {
+    const s = g.columns.find(c => c.meta_data?.path_in_schema.join('.') === 'bbox.' + name)?.meta_data?.statistics
+    const v = Number(s?.[end] ?? s?.[end === 'min_value' ? 'min' : 'max'])
+    if (!Number.isFinite(v)) throw new Error('The new map release is laid out differently. Get the newest Ultra Scraper.')
+    return +v.toFixed(3)
+  }
+  const bytes = g.columns.reduce((n, c) => n + Number(c.meta_data?.total_compressed_size ?? 0), 0)
+  return [stat('xmin', 'min_value'), stat('ymin', 'min_value'), stat('xmax', 'max_value'), stat('ymax', 'max_value'), Number(g.num_rows), Math.floor(bytes / 1000)]
 }
 
 export function chunksIn(index: PlacesIndex, box: Box): Chunk[] {
@@ -47,7 +104,7 @@ function openFile(file: IndexFile) {
     })().catch(e => {
       open.delete(file.key)
       throw /40[34]/.test(String(e))
-        ? new Error('This copy of Ultra Scraper points at a map release that is no longer online. Its index needs an update.')
+        ? new Error('This copy of Ultra Scraper points at a map release that is no longer online. Press “Update map data” under Runs, then search again.')
         : e
     })
     open.set(file.key, p)

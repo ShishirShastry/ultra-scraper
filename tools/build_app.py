@@ -2,7 +2,7 @@
 
   pip install pyinstaller pillow certifi && python tools/build_app.py      after sh tools/package.sh
 """
-import pathlib, platform, shutil, subprocess, sys, tarfile
+import pathlib, platform, plistlib, shutil, subprocess, sys, tarfile
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 WORK, OUT = ROOT / "build" / "work", ROOT / "build" / "release"
@@ -30,10 +30,14 @@ if SYSTEM == "windows":
     iscc = shutil.which("iscc") or r"C:\Program Files (x86)\Inno Setup 6\ISCC.exe"
     run(iscc, f"/DVersion={VERSION}", f"/DSource={dist / name}", f"/DIcon={WORK / 'icon.ico'}", f"/O{OUT}", ROOT / "tools/windows.iss")
 elif SYSTEM == "mac":
+    app = dist / f"{name}.app"
+    info = app / "Contents/Info.plist"
+    info.write_bytes(plistlib.dumps({**plistlib.loads(info.read_bytes()), "CFBundleShortVersionString": VERSION, "CFBundleVersion": VERSION}))
+    run("codesign", "--force", "--deep", "--sign", "-", app)  # changing a file undoes PyInstaller's own signature; Apple silicon needs one
     folder = WORK / "dmg"
     shutil.rmtree(folder, ignore_errors=True)
     folder.mkdir()
-    run("cp", "-R", dist / f"{name}.app", folder)
+    run("cp", "-R", app, folder)
     run("ln", "-s", "/Applications", folder / "Applications")
     chip = "Apple-silicon" if platform.machine() == "arm64" else "Intel"
     run("hdiutil", "create", "-volname", name, "-srcfolder", folder, "-ov", "-format", "UDZO", OUT / f"Ultra-Scraper-Mac-{chip}.dmg")

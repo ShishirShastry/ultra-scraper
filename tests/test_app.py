@@ -1,4 +1,4 @@
-import http.server, json, pathlib, sys, threading, unittest, urllib.error, urllib.request
+import http.server, json, pathlib, sys, tempfile, threading, unittest, urllib.error, urllib.request
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent / "app"))
 import reader, ultra_scraper
 
@@ -46,6 +46,23 @@ class ReaderTest(unittest.TestCase):
         self.assertEqual([p["value"] for p in got["phones"]], ["09876543210", "+918023456789"])
         self.assertTrue(got["nameOnSite"] and got["phoneOnSite"] and got["emailOnSite"])
 
+    def test_notes_the_health_of_a_website(self):
+        got = self.r.read(self.base + "/", "Blue Lotus Dental", ["+91 98765 43210"])
+        self.assertEqual((got["phoneReady"], got["secure"], got["seenPhones"]), (False, False, ["+91 98765 43210"]))
+        self.assertEqual(self.r.read(self.base + "/nothing")["problemKind"], "missing")
+        self.assertEqual(self.r.read(self.base + "/broken")["problemKind"], "asked")
+
+    def test_mail_answers(self):
+        self.assertEqual(reader.mail_answer({"Status": 3}), "no")
+        self.assertEqual(reader.mail_answer({"Status": 0, "Answer": [{"type": 15, "data": "0 ."}]}), "no")
+        self.assertEqual(reader.mail_answer({"Status": 0, "Answer": [{"type": 15, "data": "10 mx.bluelotus.example."}]}), "yes")
+        self.assertEqual(reader.mail_answer({"Status": 0}), "")
+        self.assertEqual(reader.mail_answer({"Status": 2}), "")
+
+    def test_reads_contact_pages_first(self):
+        links = ["/privacy-policy", "/about", "/our-branches", "/contact", "/blog", "https://elsewhere.test/contact", "/contact/"]
+        self.assertEqual([u.rsplit("/", 1)[1] for u in reader.contact_pages("https://bluelotus.example/", links)], ["contact", "our-branches", "about", "privacy-policy"])
+
     def test_does_not_confirm_another_business(self):
         got = self.r.read(self.base + "/", "Green Valley Dental", ["+91 90000 00000"], [])
         self.assertFalse(got["nameOnSite"] or got["phoneOnSite"] or got["emailOnSite"])
@@ -62,7 +79,9 @@ class ReaderTest(unittest.TestCase):
 
 class ServerTest(unittest.TestCase):
     def setUp(self):
-        self.server = ultra_scraper.make_server(0, "right-key", None)
+        self.folder = tempfile.TemporaryDirectory()
+        self.addCleanup(self.folder.cleanup)
+        self.server = ultra_scraper.make_server(0, "right-key", None, self.folder.name)
         self.base = serve(self.server)
 
     def ask(self, **headers):
@@ -79,6 +98,43 @@ class ServerTest(unittest.TestCase):
         self.assertEqual(self.ask(Origin="https://shishirshastry.github.io", X_Ultra_Key="right-key"), 403)
         self.assertEqual(self.ask(X_Ultra_Key="right-key"), 403)
         self.assertEqual(self.ask(Origin=self.base, X_Ultra_Key="right-key", Host="evil.test"), 403)
+
+    def call(self, path, body=None, **headers):
+        req = urllib.request.Request(self.base + path, None if body is None else json.dumps(body).encode(), {k.replace("_", "-"): v for k, v in headers.items()})
+        try:
+            with urllib.request.urlopen(req) as res:
+                return res.status, json.load(res)
+        except urllib.error.HTTPError as e:
+            return e.code, json.load(e)
+
+    def test_keeps_data_on_this_computer(self):
+        page = dict(Origin=self.base, X_Ultra_Key="right-key")
+        self.assertEqual(self.call("/api/load", {"kind": "leads"}, **page), (200, {"value": None}))
+        self.call("/api/save", {"kind": "leads", "value": [{"note": "ಕನ್ನಡ"}]}, **page)
+        self.assertEqual(self.call("/api/load", {"kind": "leads"}, **page)[1]["value"], [{"note": "ಕನ್ನಡ"}])
+        self.assertEqual(self.call("/api/save", {"kind": "../x", "value": 1}, **page)[0], 404)
+        self.assertEqual(self.call("/api/load", {"kind": "leads"})[0], 403)
+        pathlib.Path(self.folder.name, "leads.json").write_text("{broken")
+        self.assertIn("can't be read", self.call("/api/load", {"kind": "leads"}, **page)[1]["problem"])
+
+    def test_n8n_only_when_switched_on_and_never_for_websites(self):
+        page, key = dict(Origin=self.base, X_Ultra_Key="right-key"), "k" * 40
+        search, n8n = {"categories": ["gyms"], "places": "Jaipur"}, dict(Authorization="Bearer " + key)
+        self.assertEqual(self.call("/v1/runs", search, **n8n)[0], 401)
+        self.call("/api/save", {"kind": "settings", "value": {"n8nOn": True, "n8nKey": key}}, **page)
+        self.assertEqual(self.call("/v1/runs", search, Authorization="Bearer wrong")[0], 401)
+        self.assertEqual(self.call("/v1/runs", search, Origin="https://evil.test", **n8n)[0], 401)
+        self.assertEqual(self.call("/v1/runs", search, Host="evil.test", **n8n)[0], 401)
+        self.assertIn("max", self.call("/v1/runs", {**search, "max": 0}, **n8n)[1]["error"])
+        self.assertIn("places", self.call("/v1/runs", {"categories": ["gyms"]}, **n8n)[1]["error"])
+        status, job = self.call("/v1/runs", search, **n8n)
+        self.assertEqual((status, job["status"]), (202, "waiting"))
+        got = self.call("/api/next", {}, **page)[1]["job"]
+        self.assertEqual((got["id"], got["wanted"]["places"], got["wanted"]["max"]), (job["id"], ["Jaipur"], 100))
+        self.call("/api/job", {"id": job["id"], "status": "done", "businesses": [{"name": "Made up"}]}, **page)
+        self.assertEqual(self.call(f"/v1/runs/{job['id']}", **n8n)[1]["count"], 1)
+        self.assertEqual(self.call(f"/v1/runs/{job['id']}/businesses", **n8n), (200, [{"name": "Made up"}]))
+        self.assertEqual(self.call(f"/v1/runs/{job['id']}/businesses")[0], 401)
 
     def test_listens_on_this_computer_only(self):
         self.assertEqual(self.server.server_address[0], "127.0.0.1")
