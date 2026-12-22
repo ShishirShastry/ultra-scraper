@@ -1,7 +1,7 @@
 # Builds the apps and starts each one on its own system. Nothing is published here.
 name: Build
 on:
-  push: { branches: [main], paths-ignore: ['**.md', 'docs/**'] }
+  push: { branches: [main], paths-ignore: ['**.md', 'docs/**', .github/workflows/release.yml] }
   workflow_dispatch:
 permissions: { contents: read }
 concurrency: { group: build, cancel-in-progress: true }
