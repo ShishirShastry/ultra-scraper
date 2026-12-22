@@ -1,0 +1,333 @@
+"""Reads a business's own website for its email addresses, phone numbers and social pages.
+
+It only reports what is written on the site, with the page it was found on. It keeps to
+robots.txt, waits between pages, and stops at captchas, logins and refusals.
+"""
+import datetime
+import ipaddress
+import json
+import re
+import socket
+import threading
+import time
+import unicodedata
+import urllib.error
+import urllib.parse
+import urllib.request
+import urllib.robotparser
+import zlib
+from html.parser import HTMLParser
+
+AGENT = "UltraScraper/0.1 (personal business contact lookup)"
+TIMEOUT = 12
+MAX_BYTES = 2_000_000
+MAX_PAGES = 4
+PAUSE = 1.0  # seconds between two requests to the same site
+
+EMAIL = re.compile(r"[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)*\.[A-Za-z]{2,}")
+NOT_EMAIL = re.compile(
+    r"@(example|domain|yourdomain|yoursite|mysite|test|sentry|wixpress)\.|@.*(sentry|wixpress)\."
+    r"|^(your|yourname|name|user|username|email|test|abc|xyz)@|\.(png|jpe?g|gif|webp|svg|css|js)$", re.I)
+CONTACT = re.compile(r"contact|reach[-_ ]?us|get[-_ ]?in[-_ ]?touch|about|impressum|संपर्क", re.I)
+SOCIAL = ("instagram.com", "facebook.com", "fb.com", "linkedin.com", "x.com", "twitter.com",
+          "youtube.com", "youtu.be", "threads.net", "threads.com", "pinterest.com", "tiktok.com", "wa.me", "t.me")
+NOT_PROFILE = re.compile(r"/(sharer?|share|intent|dialog|plugins|tr|hashtag|search|login|p|reel|status|watch|embed|"
+                         r"shareArticle|sharing|explore|policies|privacy|help|events|groups)(\W|$)", re.I)
+BUILDERS = {"wix", "wordpress", "wordpressdotcom", "squarespace", "godaddy", "shopify", "webflow", "elementor", "themeforest"}
+COMMON = set("""the and of a an in at for by to our dr mr mrs ltd limited pvt private llp inc co company group services service
+shop store centre center clinic hospital hotel restaurant cafe gym salon studio school academy institute agency india""".split())
+
+
+class Problem(Exception):
+    """A plain reason why a site could not be read."""
+
+
+class Page(HTMLParser):
+    def __init__(self):
+        super().__init__(convert_charrefs=True)
+        self.text, self.links, self.data, self.title = [], [], [], ""
+        self._skip, self._json, self._title = 0, False, False
+
+    def handle_starttag(self, tag, attrs):
+        a = dict(attrs)
+        if tag in ("script", "style", "noscript", "template"):
+            if tag == "script" and (a.get("type") or "").lower() == "application/ld+json":
+                self._json = True
+                self.data.append("")
+            elif tag != "noscript":
+                self._skip += 1
+        elif tag == "title":
+            self._title = True
+        elif tag in ("a", "area") and a.get("href"):
+            self.links.append(a["href"].strip())
+        self.text.append(" ")
+
+    def handle_endtag(self, tag):
+        if tag == "script" and self._json:
+            self._json = False
+        elif tag in ("script", "style", "template") and self._skip:
+            self._skip -= 1
+        elif tag == "title":
+            self._title = False
+        self.text.append(" ")
+
+    def handle_data(self, data):
+        if self._json:
+            self.data[-1] += data
+        elif not self._skip:
+            if self._title:
+                self.title += data
+            self.text.append(data)
+
+
+def public_address(host):
+    """Refuses addresses on the computer or home network: only real websites are read."""
+    try:
+        found = {i[4][0] for i in socket.getaddrinfo(host, None)}
+    except OSError:
+        raise Problem("The website address does not exist.")
+    if not all(ipaddress.ip_address(ip.split("%")[0]).is_global for ip in found):
+        raise Problem("The address is not a public website.")
+
+
+class Redirects(urllib.request.HTTPRedirectHandler):
+    def __init__(self, check_host):
+        self.check_host = check_host
+
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        parts = urllib.parse.urlsplit(newurl)
+        if parts.scheme not in ("http", "https"):
+            raise Problem("The website sends visitors somewhere that can't be read.")
+        self.check_host(parts.hostname)
+        return super().redirect_request(req, fp, code, msg, headers, newurl)
+
+
+class Reader:
+    def __init__(self, check_host=public_address, pause=PAUSE):
+        self.check_host, self.pause = check_host, pause
+        self.opener = urllib.request.build_opener(Redirects(check_host))
+        self.robots, self.locks, self.last = {}, {}, {}
+        self.guard = threading.Lock()
+
+    def _get(self, url):
+        parts = urllib.parse.urlsplit(url)
+        if parts.scheme not in ("http", "https") or not parts.hostname:
+            raise Problem("This is not a website address.")
+        self.check_host(parts.hostname)
+        with self.guard:
+            lock = self.locks.setdefault(parts.netloc, threading.Lock())
+        with lock:
+            wait = self.last.get(parts.netloc, 0) + self.pause - time.monotonic()
+            if wait > 0:
+                time.sleep(wait)
+            safe = urllib.parse.quote(url, safe="%/:=&?~#+!$,;'@()*[]")
+            req = urllib.request.Request(safe, headers={
+                "User-Agent": AGENT, "Accept": "text/html,text/plain;q=0.9,*/*;q=0.5", "Accept-Encoding": "gzip"})
+            try:
+                with self.opener.open(req, timeout=TIMEOUT) as res:
+                    kind = res.headers.get_content_type()
+                    body = res.read(MAX_BYTES)
+                    if res.headers.get("Content-Encoding", "").lower() == "gzip":
+                        body = zlib.decompressobj(31).decompress(body, MAX_BYTES)
+                    charset = res.headers.get_content_charset() or "utf-8"
+                    try:
+                        text = body.decode(charset, "replace")
+                    except LookupError:
+                        text = body.decode("utf-8", "replace")
+                    return res.geturl(), kind, text
+            finally:
+                self.last[parts.netloc] = time.monotonic()
+
+    def allowed(self, url):
+        parts = urllib.parse.urlsplit(url)
+        site = f"{parts.scheme}://{parts.netloc}"
+        if site not in self.robots:
+            rules = urllib.robotparser.RobotFileParser()
+            try:
+                _, _, text = self._get(site + "/robots.txt")
+                rules.parse([] if "<html" in text[:500].lower() else text.splitlines())
+            except urllib.error.HTTPError as e:
+                if e.code in (401, 403, 429) or e.code >= 500:
+                    rules.disallow_all = True
+                else:
+                    rules.allow_all = True
+            rules.modified()
+            self.robots[site] = rules
+        return self.robots[site].can_fetch(AGENT, url)
+
+    def page(self, url):
+        if not self.allowed(url):
+            raise Problem("The website asks automatic tools not to read it.")
+        final, kind, text = self._get(url)
+        if final != url and not self.allowed(final):
+            raise Problem("The website asks automatic tools not to read it.")
+        if kind not in ("text/html", "application/xhtml+xml"):
+            raise Problem("The address is not a web page.")
+        if re.search(r"cf-chl|challenge-platform/h/|g-recaptcha-response|captcha-delivery", text) and len(text) < 40_000:
+            raise Problem("The website shows a captcha, so it was left alone.")
+        page = Page()
+        page.feed(text)
+        page.close()
+        return final, page
+
+    def secure(self, url):
+        """Old listings often say http. Uses https where the site has it."""
+        if url.lower().startswith("http://"):
+            better = "https://" + url[7:]
+            try:
+                self.allowed(better)  # Asks only for its rules, which are needed anyway.
+                return better
+            except (Problem, OSError, ValueError, zlib.error):
+                pass
+        return url
+
+    def read(self, url, name="", phones=(), emails=()):
+        """Reads the front page and up to three contact pages."""
+        out = {"url": url, "checkedAt": datetime.datetime.now(datetime.timezone.utc).isoformat(timespec="seconds"),
+               "ok": False, "problem": "", "nameOnSite": False, "phoneOnSite": False, "emailOnSite": False,
+               "emails": [], "phones": [], "socials": []}
+        if not re.match(r"https?://", url, re.I):
+            url = "https://" + url
+        seen, texts = set(), []
+        try:
+            queue = [self.secure(url)]
+            while queue and len(seen) < MAX_PAGES:
+                target = queue.pop(0)
+                if target.rstrip("/") in seen:
+                    continue
+                seen.add(target.rstrip("/"))
+                try:
+                    final, page = self.page(target)
+                except (Problem, OSError, ValueError, zlib.error) as e:
+                    if not texts:
+                        raise
+                    continue
+                first = not texts
+                text = "".join(page.text)
+                texts.append(page.title + " " + text)
+                self._collect(out, page, text, final)
+                if first:
+                    out["url"] = final
+                    queue += contact_pages(final, page.links)
+            out["ok"] = True
+        except Problem as e:
+            out["problem"] = str(e)
+        except urllib.error.HTTPError as e:
+            out["problem"] = ("The website refused to be read." if e.code in (401, 403, 429)
+                              else "The page no longer exists." if e.code in (404, 410)
+                              else f"The website answered with error {e.code}.")
+        except (OSError, ValueError, zlib.error) as e:
+            secure = "CERTIFICATE" in str(e).upper()
+            out["problem"] = "The website's security certificate is not valid." if secure else "The website did not answer."
+        if out["ok"]:
+            whole = " ".join(texts)
+            out["nameOnSite"] = has_name(name, whole, out["url"])
+            out["phoneOnSite"] = has_phone(phones, whole, [p["value"] for p in out["phones"]])
+            known = {e["value"] for e in out["emails"]}
+            out["emailOnSite"] = any(e.lower() in known for e in emails)
+        return out
+
+    @staticmethod
+    def _collect(out, page, text, where):
+        def add(kind, value):
+            if value and all(v["value"] != value for v in out[kind]):
+                out[kind].append({"value": value, "page": where})
+
+        def mail(value):
+            value = value.strip(" .,;:<>\"'").lower()
+            if EMAIL.fullmatch(value) and not NOT_EMAIL.search(value):
+                add("emails", value)
+
+        def linked(href):
+            low = href.lower()
+            if low.startswith("mailto:"):
+                for m in EMAIL.findall(urllib.parse.unquote(href[7:]).split("?")[0]):
+                    mail(m)
+            elif low.startswith("tel:"):
+                number = re.sub(r"[^\d+]", "", urllib.parse.unquote(href[4:]))
+                if 8 <= len(number.strip("+")) <= 15:
+                    add("phones", number)
+            else:
+                add("socials", profile(urllib.parse.urljoin(where, href)))
+
+        for href in page.links:
+            try:
+                linked(href)
+            except ValueError:
+                pass
+        for m in EMAIL.findall(text):
+            mail(m)
+        for raw in page.data:
+            try:
+                blocks = [json.loads(raw)]
+            except ValueError:
+                continue
+            while blocks:
+                b = blocks.pop()
+                if isinstance(b, list):
+                    blocks += b
+                elif isinstance(b, dict):
+                    blocks += [v for v in b.values() if isinstance(v, (dict, list))]
+                    if isinstance(b.get("email"), str):
+                        mail(re.sub("^mailto:", "", b["email"], flags=re.I))
+                    if isinstance(b.get("telephone"), str):
+                        linked("tel:" + b["telephone"])
+                    same = b.get("sameAs")
+                    for s in same if isinstance(same, list) else [same]:
+                        if isinstance(s, str) and s.startswith("http"):
+                            linked(s)
+
+
+def profile(url):
+    """The address of a social page, or nothing for share buttons, posts and website builders' own pages."""
+    parts = urllib.parse.urlsplit(url)
+    host = (parts.hostname or "").lower()
+    if parts.scheme not in ("http", "https") or not any(host == d or host.endswith("." + d) for d in SOCIAL):
+        return ""
+    path = parts.path.rstrip("/")
+    if len(path) < 2 or NOT_PROFILE.search(path + "/") or path.strip("/").lower() in BUILDERS:
+        return ""
+    if host.endswith("linkedin.com") and not re.match(r"/(company|school|showcase)/", path):
+        return ""  # a person's own page, often a reviewer's or the web designer's
+    query = parts.query if path.endswith("profile.php") else ""
+    return urllib.parse.urlunsplit(("https", host, path, query, ""))
+
+
+def contact_pages(base, links):
+    home, found = urllib.parse.urlsplit(base), []
+    for href in links:
+        try:
+            url = urllib.parse.urldefrag(urllib.parse.urljoin(base, href))[0]
+            parts = urllib.parse.urlsplit(url)
+        except ValueError:
+            continue
+        same = (parts.hostname or "").removeprefix("www.") == (home.hostname or "").removeprefix("www.")
+        if same and parts.scheme in ("http", "https") and CONTACT.search(parts.path) and url not in found:
+            found.append(url)
+    found.sort(key=lambda u: "about" in u.lower())  # contact pages before "about us"
+    return found[:MAX_PAGES - 1]
+
+
+def plain(text):
+    text = unicodedata.normalize("NFKD", text).lower()
+    return "".join(c for c in text if not unicodedata.combining(c) or not c.isascii() and ord(c) > 0x36F)
+
+
+def has_name(name, text, url):
+    words = [w for w in re.findall(r"\w+", plain(re.sub(r"['’]", "", name))) if len(w) > 1]
+    own = [w for w in words if w not in COMMON] or words
+    if not own:
+        return False
+    page = set(re.findall(r"\w+", plain(re.sub(r"['’]", "", text))))
+    host = re.sub(r"[^a-z0-9]", "", (urllib.parse.urlsplit(url).hostname or ""))
+    return all(w in page for w in own) or (len("".join(own)) >= 5 and "".join(own) in host)
+
+
+def has_phone(phones, text, linked):
+    seen = {re.sub(r"\D", "", m) for m in re.findall(r"\+?\d[\d\s().\-–/]{6,}\d", text)}
+    seen |= {re.sub(r"\D", "", p) for p in linked}
+    for p in phones:
+        end = re.sub(r"\D", "", p)[-9:]
+        if len(end) == 9 and any(end in s for s in seen):
+            return True
+    return False
