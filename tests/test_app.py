@@ -1,4 +1,4 @@
-import http.server, json, pathlib, sys, tempfile, threading, unittest, urllib.error, urllib.request
+import http.server, json, pathlib, sys, tempfile, threading, time, unittest, urllib.error, urllib.request
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent / "app"))
 import reader, ultra_scraper
 
@@ -116,6 +116,21 @@ class ServerTest(unittest.TestCase):
         self.assertEqual(self.call("/api/load", {"kind": "leads"})[0], 403)
         pathlib.Path(self.folder.name, "leads.json").write_text("{broken")
         self.assertIn("can't be read", self.call("/api/load", {"kind": "leads"}, **page)[1]["problem"])
+
+    def test_reads_websites_side_by_side(self):
+        class Slow:
+            def read(self, url, *rest):
+                time.sleep(0.2)
+                return {"url": url} if url != "bad" else {}["x"]
+        self.server.RequestHandlerClass.reader = Slow()
+        sites = [{"url": str(i)} for i in range(24)] + [{"url": "bad"}]
+        req = urllib.request.Request(self.base + "/api/read", json.dumps({"sites": sites}).encode(), {"Origin": self.base, "X-Ultra-Key": "right-key"})
+        started = time.monotonic()
+        with urllib.request.urlopen(req) as res:
+            got = {r["i"]: r["check"] for r in map(json.loads, res)}
+        self.assertLess(time.monotonic() - started, 2)
+        self.assertEqual([got[i]["url"] for i in range(24)], [str(i) for i in range(24)])
+        self.assertFalse(got[24]["ok"])
 
     def test_n8n_only_when_switched_on_and_never_for_websites(self):
         page, key = dict(Origin=self.base, X_Ultra_Key="right-key"), "k" * 40

@@ -27,23 +27,29 @@ export async function connect(): Promise<boolean> {
 /** The downloaded app has no window of its own to close. */
 export let canQuit = false
 
-export async function ask(what: string, body: object, signal?: AbortSignal) {
+async function send(what: string, body: object, signal?: AbortSignal) {
   const res = await fetch('/api/' + what, { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Ultra-Key': key }, body: JSON.stringify(body), signal })
   if (!res.ok) throw new Error('The app on this computer did not answer. Start it again.')
-  return res.json()
+  return res
 }
+export const ask = async (what: string, body: object, signal?: AbortSignal) => (await send(what, body, signal)).json()
 
 export async function checkWebsites(list: Listing[], onOne: (l: Listing, done: number, total: number) => void, signal: AbortSignal) {
   const queue = list.filter(l => l.website && !l.website_check)
   const total = queue.length
-  let done = 0
-  await Promise.all(Array.from({ length: 6 }, async () => {
-    for (let l = queue.shift(); l; l = queue.shift()) {
-      signal.throwIfAborted()
-      const check: WebsiteCheck = await ask('read', { url: l.website, name: l.name, phones: l.phones, emails: l.emails }, signal)
-      onOne(addFindings(l, check), ++done, total)
+  if (!total) return
+  const res = await send('read', { sites: queue.map(l => ({ url: l.website, name: l.name, phones: l.phones, emails: l.emails })) }, signal)
+  const lines = res.body!.pipeThrough(new TextDecoderStream()).getReader()
+  let done = 0, rest = ''
+  for (let part = await lines.read(); !part.done; part = await lines.read()) {
+    const got = (rest + part.value).split('\n')
+    rest = got.pop()!
+    for (const line of got) {
+      const { i, check } = JSON.parse(line) as { i: number; check: WebsiteCheck }
+      onOne(addFindings(queue[i], check), ++done, total)
     }
-  }))
+  }
+  if (done < total) throw new Error('The app on this computer stopped answering. Start it again.')
 }
 
 const domainOf = (e: string) => e.slice(e.indexOf('@') + 1)

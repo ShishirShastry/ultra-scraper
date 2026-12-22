@@ -16,7 +16,7 @@ import time
 import urllib.error
 import urllib.request
 import webbrowser
-from concurrent.futures import ThreadPoolExecutor
+from concurrent.futures import ThreadPoolExecutor, as_completed
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 if getattr(sys, "frozen", False):  # the downloaded apps bring their own list of trusted certificates
@@ -30,6 +30,7 @@ DATA = pathlib.Path(__file__).resolve().parent.parent / "my data"  # yours alone
 KINDS = ("companies", "campaigns", "never", "settings", "marks", "leads", "saved")
 mimetypes.add_type("text/javascript", ".js")
 MAX_BODY = 40_000_000
+AT_ONCE = 24  # websites read side by side. Each one still gets only one request a second.
 
 
 def texts(value, most=20):
@@ -152,13 +153,33 @@ class Handler(BaseHTTPRequestHandler):
     def send(self, status, body, kind="application/json; charset=utf-8"):
         self.send_response(status)
         self.send_header("Content-Type", kind)
-        self.send_header("Content-Length", str(len(body)))
+        if body is not None:
+            self.send_header("Content-Length", str(len(body)))
         self.send_header("X-Content-Type-Options", "nosniff")
         self.send_header("X-Frame-Options", "DENY")
         self.send_header("Referrer-Policy", "no-referrer")
         self.send_header("Cache-Control", "no-cache")
         self.end_headers()
-        self.wfile.write(body)
+        self.wfile.write(body or b"")
+
+    def read_all(self, sites):
+        """Reads many websites side by side and sends each result as one line as soon as it is there."""
+        self.send(200, None, "application/x-ndjson")
+        pool = ThreadPoolExecutor(AT_ONCE)
+
+        def read(s):
+            try:
+                return self.reader.read(str(s["url"])[:2000], str(s.get("name", ""))[:300], texts(s.get("phones")), texts(s.get("emails")))
+            except Exception:  # one odd website must not end the whole search
+                return {"url": s["url"], "ok": False, "problem": "The website could not be read.", "problemKind": "other", "emails": [], "phones": [], "socials": []}
+        try:
+            jobs = {pool.submit(read, s): i
+                    for i, s in enumerate(sites)}
+            for job in as_completed(jobs):
+                self.wfile.write(json.dumps({"i": jobs[job], "check": job.result()}).encode() + b"\n")
+                self.server.quiet = 0
+        finally:  # also when the search was stopped in the page
+            pool.shutdown(wait=False, cancel_futures=True)
 
     def answer(self, status, data):
         self.send(status, json.dumps(data).encode())
@@ -226,9 +247,8 @@ class Handler(BaseHTTPRequestHandler):
         if self.path == "/api/quit":
             self.answer(200, {"ok": True})
             return threading.Thread(target=self.server.shutdown).start()
-        if self.path == "/api/read" and isinstance(data.get("url"), str):
-            return self.answer(200, self.reader.read(
-                data["url"][:2000], str(data.get("name", ""))[:300], texts(data.get("phones")), texts(data.get("emails"))))
+        if self.path == "/api/read" and isinstance(data.get("sites"), list) and all(isinstance(s, dict) and s.get("url") for s in data["sites"]):
+            return self.read_all(data["sites"][:5000])
         if self.path == "/api/mail":
             with ThreadPoolExecutor(8) as pool:
                 domains = texts(data.get("domains"), 200)

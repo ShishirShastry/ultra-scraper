@@ -20,7 +20,7 @@ try:
     page = urllib.request.urlopen(own + "/").read().decode()
     assert "Ultra Scraper" in page and "assets/" in page
     assert ask("hello", {}) == {"ok": True, "canQuit": True}
-    got = ask("read", {"url": "http://www.python.org/", "name": "Python"})
+    got = ask("read", {"sites": [{"url": "http://www.python.org/", "name": "Python"}]})["check"]
     assert got["ok"] and got["secure"] and got["nameOnSite"], got
     print("website read:", got["url"], got["seconds"], "s, pages", got["pages"])
     print("takes mail:", ask("mail", {"domains": ["gmail.com", "example.com", "no-such-domain-for-tests.invalid"]}))
