@@ -1,60 +1,108 @@
-<p align="center"><img src="web/public/icon.svg" width="112" alt="Ultra Scraper logo"></p>
+<p align="center"><img src="web/public/icon.svg" width="96" alt="Ultra Scraper logo"></p>
 
 <h1 align="center">Ultra Scraper</h1>
 
 <p align="center"><b>Find real businesses anywhere, with their phone, email, website and map link.</b><br>
-Free, open data. Runs on your own computer, or right in the browser.</p>
+It is free, uses open map data, and runs on your own computer or in the browser.</p>
 
 <p align="center">
-  <img alt="Windows, Mac and Linux" src="https://img.shields.io/badge/Windows_%C2%B7_Mac_%C2%B7_Linux-2b1fe0">
-  <img alt="Written in Python" src="https://img.shields.io/badge/Written_in-Python-2b1fe0">
-  <img alt="Cost" src="https://img.shields.io/badge/Cost-free-14133a">
-  <img alt="Data" src="https://img.shields.io/badge/Data-Overture_Maps-14133a">
+  <a href="https://shishirshastry.github.io/ultra-scraper/"><img alt="Open the web version" height="46" src="docs/button-web.png"></a>
+</p>
+<p align="center">
+  <a href="https://github.com/ShishirShastry/ultra-scraper/releases/latest/download/Ultra-Scraper-Windows-Setup.exe"><img alt="Download for Windows" height="46" src="docs/button-windows.png"></a>
+  <a href="https://github.com/ShishirShastry/ultra-scraper/releases/latest/download/Ultra-Scraper-Mac-Apple-silicon.dmg"><img alt="Download for a Mac with an M chip" height="46" src="docs/button-mac-m.png"></a>
+  <a href="https://github.com/ShishirShastry/ultra-scraper/releases/latest/download/Ultra-Scraper-Mac-Intel.dmg"><img alt="Download for a Mac with an Intel chip" height="46" src="docs/button-mac-intel.png"></a>
+  <a href="https://github.com/ShishirShastry/ultra-scraper/releases/latest/download/Ultra-Scraper-Linux-x64.tar.gz"><img alt="Download for Linux" height="46" src="docs/button-linux.png"></a>
 </p>
 
-<p align="center"><a href="https://shishirshastry.github.io/ultra-scraper/"><b>Open the web version</b></a> · <a href="#download"><b>Download the app</b></a> · <a href="#what-you-get">What you get</a> · <a href="#how-accurate-is-it">How accurate is it?</a> · <a href="#privacy">Privacy</a> · <a href="#for-developers">For developers</a></p>
+<p align="center"><sub>Your computer asks before the first start, because the apps carry no paid signature. <a href="#download">How to open them</a></sub></p>
 
-![Results table with nine invented cafes and bakeries](docs/results.png)
+<p align="center"><a href="#how-it-works">How it works</a> · <a href="#what-you-get">What you get</a> · <a href="#download">Download</a> · <a href="#how-accurate-is-it">How accurate is it?</a> · <a href="#privacy">Privacy</a> · <a href="#for-developers">For developers</a></p>
 
-<p align="center"><sub>Every business in these pictures is made up.</sub></p>
+<p align="center"><picture>
+  <source media="(prefers-reduced-motion: reduce) and (prefers-color-scheme: dark)" srcset="docs/results-dark.png">
+  <source media="(prefers-reduced-motion: reduce)" srcset="docs/results.png">
+  <source media="(prefers-color-scheme: dark)" srcset="docs/demo-dark.webp">
+  <img src="docs/demo.webp" alt="Animation: someone types cafes and bakeries in Soho, the form fills itself in, 16 invented businesses appear in a table and on a map, and the list is saved as an Excel file">
+</picture></p>
+
+<p align="center"><sub>Every business in these pictures is made up, and so are their contacts. The film skips the waiting, so it does not show how fast a real search is.<br>Maps © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a>.</sub></p>
+
+## How it works
+
+1. **Say what you want and where.** Write `gyms in Jaipur without a website`, or pick a category and type a place.
+2. **Look through the results.** Each business has its contacts and a line on why it may be a good lead. The app also reads their websites, to see which contacts are really there.
+3. **Save the list** as Excel, CSV, PDF, Word or JSON, or follow the businesses up in the app. Indian scripts print properly in the PDF.
 
 ## What you get
 
-| | |
-|---|---|
-| 🔎 **Many categories at once** | Pick from 16 ready-made ones, or type your own, such as `yoga studios, plumbers` |
-| 🌍 **Any place** | A neighbourhood, city, PIN code or map position, inside its real boundary or a radius |
-| 📇 **Contacts** | Phone, email, website, Instagram, Facebook and LinkedIn, where they are published |
-| 🚫 **No website? Still listed** | Show businesses with a website, without one, or both |
-| ✅ **Checked on their own website** | The app reads each business's site and marks which emails and phones are really on it |
-| 🩺 **Website health** | Not working, slow, not made for phones, not secure, or untouched for years |
-| 🎯 **Best leads first** | A score out of 100 and one line that says why, from what the data shows |
-| 💬 **Say it in a sentence** | `gyms in Jaipur without a website` fills in the form for you |
-| ✏️ **Draw your own area** | Click its corners on the map, or search several places in one go |
-| 🗺️ **Google Maps link** | One click opens the business on Google Maps, also from Excel, PDF and Word. Mark it *Correct* or *Wrong*, and wrong ones never come back |
-| 📍 **Competitor map** | See where a kind of business is crowded, and busy spots that have none |
-| 🔔 **What is new** | Save a search, and check it again when the monthly map data comes out |
-| 💾 **Five file types** | Excel, CSV, PDF, Word and JSON. Indian scripts print properly in the PDF |
+### A list with contacts, and how sure they are
 
-**Also in the app, kept only on your computer:**
+You get the phone, email, website, Instagram, Facebook and LinkedIn of each business, where they are published. The app marks the emails and phones that it found on the business's own website. A Google Maps link opens each business with one click, also from Excel, PDF and Word. If an entry is wrong, press *Wrong* and it never comes back.
 
-| | |
-|---|---|
-| 📋 **Leads** | New, contacted, replied, won. Notes, follow-up dates, and a WhatsApp button that opens a message for you to send |
-| ✉️ **Email drafts** | A different email for each business, with follow-ups and a schedule. Drafts only: nothing is sent |
-| 🔗 **n8n** | Let n8n start searches and receive the results. A ready workflow is included |
+<p align="center"><picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/results-dark.png">
+  <img src="docs/results.png" alt="Results table: 16 invented cafes and bakeries with phone, email, website, a lead score, and marks that say On its website or Not confirmed">
+</picture></p>
 
-<table>
-<tr><td width="50%"><img src="docs/start.png" alt="The search form"><p align="center"><sub>Pick what and where</sub></p></td>
-<td width="50%"><img src="docs/map.png" alt="Results on a map"><p align="center"><sub>See them on a map</sub></p></td></tr>
-<tr><td><img src="docs/details.png" alt="Details of one invented business"><p align="center"><sub>See where each contact came from</sub></p></td>
-<td><img src="docs/leads.png" alt="The lead list with invented businesses"><p align="center"><sub>Follow each lead to a sale</sub></p></td></tr>
-<tr><td colspan="2"><img src="docs/emails.png" alt="An email draft from an invented company to an invented cafe"><p align="center"><sub>Read every draft before anyone else does</sub></p></td></tr>
-</table>
+### A search in your own words
+
+One sentence fills in the form for you. You can also:
+
+- choose from 16 ready-made categories, or type your own, several at once;
+- search a neighbourhood, a city, a PIN code or a map position, inside its real boundary or a radius;
+- search several places in one go, or draw your own area by clicking its corners on the map;
+- show businesses with a website, without one, or both.
+
+<p align="center"><img src="docs/form.png" alt="The search form, filled in from the sentence: gyms and yoga studios in Jaipur without a website"></p>
+
+### The best leads first
+
+The app opens each website and tells you if it is not working, slow, not made for phones, not secure, or untouched for years. Show only businesses with no website or a weak one, and sort them by a score out of 100. One line says where the score comes from.
+
+<p align="center"><img src="docs/health.png" alt="Results filtered to businesses with no website or one with problems, sorted by lead score. One website is not made for phone screens, another still says 2019"></p>
+
+Open a business to see where each contact was found and how its score adds up.
+
+<p align="center"><img src="docs/details.png" width="560" alt="Details of one invented bakery: its phone and email are both on its website, and its website is not made for phone screens"></p>
+
+### Maps that show where they are, and where they are not
+
+See every result on a map.
+
+<p align="center"><img src="docs/map.webp" alt="A street map of Soho in London with a blue dot for each invented cafe and bakery"></p>
+
+The competitor map shows where a kind of business is crowded, and numbers the busy spots that have none.
+
+<p align="center"><img src="docs/competitors.webp" alt="Competitor map of London with invented bakeries: red squares are crowded, and seven numbered spots are busy but have no bakery"></p>
+
+### News about a place, every month
+
+Save a search and check it again when the monthly map data comes out. You then see only the businesses that are new to the data.
+
+<p align="center"><img src="docs/saved.png" alt="Two saved searches, both marked New map data, each with a button to check for new ones"></p>
+
+### Leads, from the first contact to the sale
+
+**In the app only.** Give each lead a stage, notes and a follow-up date. For mobile numbers, a WhatsApp button opens a message for you to read and send yourself.
+
+<p align="center"><img src="docs/leads.png" alt="The lead list with three invented businesses. Each has a stage, a follow-up date and notes, and one is due for a follow-up"></p>
+
+### Email drafts that you check first
+
+**In the app only.** Each business gets a different email, with follow-ups and a schedule. These are drafts only: Ultra Scraper has no mailbox and sends nothing.
+
+<p align="center"><img src="docs/emails.png" alt="An email draft from an invented studio to an invented cafe, with the list of businesses on the left and the schedule on the right"></p>
+
+### A link to n8n
+
+**In the app only.** Let n8n on your computer start searches and receive the results. A ready workflow is included.
+
+<p align="center"><img src="docs/n8n.png" alt="The n8n page, with a button to download the workflow and three steps to set it up"></p>
 
 ## Download
 
-Free, for Windows, Mac and Linux. Nothing else to install.
+Ultra Scraper is free for Windows, Mac and Linux. There is nothing else to install.
 
 | Your computer | Download | The first start |
 |---|---|---|
@@ -74,6 +122,8 @@ Ultra Scraper opens as a page in your browser. Press **Quit** there to close it.
 3. Open `Start Ultra Scraper (Windows).bat`, or on a Mac `Start Ultra Scraper (Mac).command`. Anywhere else: `python3 app/ultra_scraper.py`. Keep the small window open while you use it.
 
 </details>
+
+### App or web version?
 
 | | App on your computer | Web version |
 |---|:---:|:---:|
@@ -122,10 +172,17 @@ It does not read Google Maps, whose terms forbid that, so there are no ratings, 
 
 ```sh
 cd web && npm install && cd ..
-sh tools/package.sh                      # build/ultra-scraper.zip (the app) and build/site/ (the web version)
-python3 -m unittest tests/test_app.py    # app tests
-(cd web && npx vitest run)               # search, cleaning and file tests
-python3 tools/screenshots.py             # the pictures above, from invented businesses
+
+# The app (build/ultra-scraper.zip) and the web version (build/site/)
+sh tools/package.sh
+
+# Tests: the app, then search, cleaning and files
+python3 -m unittest tests/test_app.py
+(cd web && npx vitest run)
+
+# The pictures and the film above, from invented businesses
+pip install playwright pillow pyarrow && playwright install chromium
+python3 tools/screenshots.py
 ```
 
 `app/` is the Python app, using only the standard library. `web/` is the page, in React and TypeScript, shared by the app and the web version.
