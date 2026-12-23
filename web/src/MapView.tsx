@@ -1,7 +1,7 @@
 import L from 'leaflet'
 import { useEffect, useRef, useState } from 'react'
 import { around } from './engine/geo'
-import { gapsOf, placeOf, SIDE } from './engine/rivals'
+import { gapsOf, placeOf, SIDE, widthAt } from './engine/rivals'
 import type { Area, Listing, Run } from './types'
 
 function tiles(map: L.Map) {
@@ -17,6 +17,7 @@ export function MapView({ listings, onPick, run }: { listings: Listing[]; onPick
   const pick = useRef(onPick)
   pick.current = onPick
   const free = run ? gapsOf(run) : []
+  const across = Math.round(widthAt(listings[0]?.lat ?? 0) / 50) * 50
   useEffect(() => {
     const map = L.map(box.current!, { preferCanvas: true })
     tiles(map)
@@ -40,7 +41,7 @@ export function MapView({ listings, onPick, run }: { listings: Listing[]; onPick
   return <>
     <div className="map" ref={box} role="region" aria-label={run ? 'Competitor map' : 'Results on a map'} />
     {run && <div className="rivals">
-      <p><b>Redder squares hold more of what you searched for.</b> Each square is about 550 metres wide.</p>
+      <p><b>Redder squares hold more of what you searched for.</b> Each square is about {across} metres wide{across < 500 && ' and 550 metres high'}.</p>
       {!run.squares ? <p>This run was made before competitor maps existed. Run the search again to see one.</p>
         : !run.whole ? <p>Gaps are not shown, because this search stopped before it had seen the whole area. Raise “At most” and run it again.</p>
           : !free.length ? <p>No gaps found: every busy square has one nearby.</p>

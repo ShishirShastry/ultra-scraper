@@ -156,6 +156,7 @@ try:
         page = browser.new_page(viewport={"width": W, "height": H}, device_scale_factor=2, accept_downloads=True)
         page.route("**/nominatim.openstreetmap.org/**", lambda r: r.fulfill(json=PLACE, headers={"Access-Control-Allow-Origin": "*"}))
         page.route("**/*.amazonaws.com/**", lambda r: None)  # never answers, so the bar of a running search stays on the screen
+        save(Image.open(ROOT / "docs/form.png").convert("RGB").crop((0, 0, 1760, 1040)), "form", 1408)  # the top of the README's picture
         page.goto(url); page.wait_for_selector("form"); page.wait_for_timeout(500)
         film = Film(kept / "film.mp4")
 
@@ -167,7 +168,6 @@ try:
         film.go(.7, pointer=middle(page.get_by_role("button", name="Fill in"))); film.click()
         page.get_by_role("button", name="Fill in").click(); film.show(picture(page)); film.go(.5)
         page.mouse.move(W - 5, 5); film.show(picture(page)); film.go(1.2, camera=(W / 2, H / 2, 1), pointer=(210, 640)); film.go(.3)
-        save(picture(page), "form", 1500)
         film.go(.6, pointer=middle(page.get_by_role("button", name="Find businesses"))); film.click()
         page.get_by_role("button", name="Find businesses").click(); page.wait_for_selector(".progress"); page.wait_for_timeout(1500)
         film.show(picture(page)); film.go(1)

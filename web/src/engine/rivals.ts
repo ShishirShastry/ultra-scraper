@@ -1,8 +1,9 @@
 import type { Listing, Run, Squares } from '../types'
 import { distanceKm } from './geo'
 
-/** Squares of 0.005 degrees, about 550 metres. */
+/** Squares of 0.005 degrees: about 550 metres high, and narrower the further they are from the equator. */
 export const SIDE = 0.005
+export const widthAt = (lat: number) => 111_200 * SIDE * Math.cos(lat * Math.PI / 180)
 export const squareOf = (lat: number, lng: number) => `${Math.floor(lat / SIDE)}:${Math.floor(lng / SIDE)}`
 export const placeOf = (square: string) => {
   const [y, x] = square.split(':').map(Number)

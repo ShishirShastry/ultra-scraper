@@ -39,7 +39,7 @@ export function Home() {
       </div>
 
       <div id="features">
-        <Slab tone="lime" title="Say it, or pick it." picture={<Shot name="form" w={1500} h={938} alt="The search form, filled in from the sentence “cafes and bakeries in London”" />}>
+        <Slab tone="lime" title="Say it, or pick it." picture={<Shot name="form" w={1408} h={832} alt="The search form, filled in from the sentence “gyms and yoga studios in Jaipur without a website”" />}>
           <p>Write what you want in one sentence, and the form fills itself in. Or pick from 16 ready-made kinds of business and type your own, such as yoga studios or plumbers.</p>
           <p>Look in a neighbourhood, a city, a PIN code, or an area that you draw on the map.</p>
         </Slab>
