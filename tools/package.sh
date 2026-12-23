@@ -7,6 +7,7 @@ cd "$(dirname "$0")/.."
     for f in "$d"/LICEN[CS]E*; do [ -f "$f" ] && printf '\n===== %s =====\n\n' "${d##*node_modules/}" && cat "$f"; done; true
   done > dist/assets/licences.txt)
 rm -rf app/page build && cp -r web/dist app/page
+rm -rf app/page/site  # the film and pictures of the website's front page, which the app never shows
 mkdir -p "build/Ultra Scraper"
 cp -r app README.md NOTICES.md docs "Start Ultra Scraper (Windows).bat" "Start Ultra Scraper (Mac).command" "build/Ultra Scraper/"
 rm -rf "build/Ultra Scraper/app/__pycache__"

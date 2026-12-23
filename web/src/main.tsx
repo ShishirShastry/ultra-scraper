@@ -1,8 +1,9 @@
 import '@fontsource-variable/onest'
-import 'leaflet/dist/leaflet.css'
 import './style.css'
 import { createRoot } from 'react-dom/client'
-import { App } from './App'
-import { connect } from './engine/websites'
+import { Site } from './Site'
 
-connect().then(() => createRoot(document.getElementById('root')!).render(<App />))
+/** The app's own page only ever runs on this computer, so the website doesn't load the code that talks to it. */
+const here = ['127.0.0.1', 'localhost'].includes(location.hostname)
+const app = here ? import('./engine/websites').then(w => w.connect()) : Promise.resolve(false)
+app.then(inApp => createRoot(document.getElementById('root')!).render(<Site inApp={inApp} />))

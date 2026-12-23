@@ -159,7 +159,7 @@ h2 + p, h2 + .field { margin-top: 0; }
 .columns { display: grid; grid-template-columns: 1fr 1fr; gap: 10px 14px; margin-top: 16px; }
 .draw { display: flex; flex-direction: column; gap: 14px; } .draw .map { cursor: crosshair; }
 .rivals { margin-top: 16px; max-width: 760px; display: flex; flex-direction: column; gap: 8px; } .rivals ol { margin: 0; padding-left: 22px; }
-.gap { background: var(--lime); color: #14133a; border: 2px solid #14133a; border-radius: 50%; font-weight: 800; display: grid; place-items: center; }
+.map .gap { background: var(--lime); color: #14133a; border: 2px solid #14133a; border-radius: 50%; font-weight: 800; display: grid; place-items: center; }
 .past { width: min(1040px, 100%); } .past.wide { width: min(1500px, 100%); } .past section { margin-top: 30px; } .past h1 + p { margin-top: 6px; }
 .past li { overflow-wrap: anywhere; } .past section > ul { margin-top: 12px; }
 .card { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 20px; display: flex; flex-direction: column; gap: 12px; align-items: flex-start; } .card > * { max-width: 100%; } .card .field, .card progress { width: 100%; }
